@@ -5,7 +5,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 ## Stack at a glance
 
 - **Language and modules:** strict TypeScript, ESM-only packages with standard `exports` and generated type declarations.
-- **Tooling:** Node 24 LTS, npm workspaces, a single `package-lock.json`, Vite, Vitest, Playwright, ESLint, Prettier and GitHub Actions.
+- **Tooling:** Node 24 LTS, npm workspaces, a single `package-lock.json`, `tsc` for package output, Vite for the site and release bundle, Vitest, Playwright, ESLint, Prettier and GitHub Actions. TypeScript stays on the latest 6.0.x until `typescript-eslint` supports 7.
 - **Viewer:** Three.js behind an internal renderer boundary, Web Audio API for playback, and vanilla DOM with Shadow DOM for the built-in controls and custom element.
 - **Chart package:** pure TypeScript with zero runtime dependencies and no DOM, Node built-in or rendering APIs. It reads SRTB format 0, legacy absent-format and format 2 files, and writes modern format 2 (`binaryNotes`).
 - **Site:** static Vite and TypeScript app with no backend and no UI framework. Hosting is decided in the site chunk.
@@ -14,12 +14,12 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Planning docs are complete. Chunk 1 is the next piece of work.
+Chunk 1 is done. Chunk 2 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
-| 1 | Workspace scaffold | Planned |
-| 2 | SRTB notes and fixtures | Planned |
+| 1 | Workspace scaffold | Done (2026-12-20) |
+| 2 | SRTB notes and fixtures | Planned (next) |
 | 3 | Timeline v1 and validators | Planned |
 | 4 | SRTB reader | Planned |
 | 4b | SRTB writer and round-trip | Planned |

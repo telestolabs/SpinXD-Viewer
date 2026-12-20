@@ -1,0 +1,39 @@
+{
+  "name": "spinxd-viewer-repo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Workspace for SpinXD Viewer and its shared chart package",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/chart",
+    "packages/viewer",
+    "apps/site"
+  ],
+  "scripts": {
+    "build": "npm run build -w spinxd-chart && npm run build -w spinxd-viewer && npm run build -w spinxd-site",
+    "typecheck": "npm run build -w spinxd-chart && npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run build -w spinxd-chart && npm run test --workspaces --if-present",
+    "test:e2e": "playwright test",
+    "dev": "npm run dev -w spinxd-site"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

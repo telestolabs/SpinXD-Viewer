@@ -1,0 +1,29 @@
+{
+  "name": "spinxd-viewer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Embeddable 3D previewer for Spin Rhythm XD charts",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "spinxd-chart": "0.0.0"
+  }
+}

@@ -5,7 +5,7 @@ An open-source, embeddable 3D previewer for Spin Rhythm XD charts that runs in t
 SpinXD Viewer plays a chart alongside its song and renders a game-style view of the highway, wheel and notes. The goal is a simple previewer that anyone can drop into a website, editor or community tool, in the same spirit as ArcViewer for Beat Saber.
 
 > [!NOTE]
-> SpinXD Viewer is in early planning. There is no usable build, package or release yet. The API examples below show the intended shape, not something that exists today.
+> SpinXD Viewer is in early development. The workspace scaffold, placeholder packages and a placeholder site are in place, but there is no usable viewer build, package or release yet. The API examples below show the intended shape, not something that exists today.
 
 ## Planned features
 
@@ -81,6 +81,22 @@ The audio is always passed explicitly: a `.srtb` references its audio clip by na
 ## Technical approach
 
 The planned stack is a TypeScript workspace built with npm, Vite, Three.js and the Web Audio API. It will ship one installable viewer package, with a separate pure TypeScript chart package for SRTB and timeline handling. The standalone site will be a static Vite app with no backend. See [docs/architecture.md](docs/architecture.md) and [docs/plan.md](docs/plan.md).
+
+## Development
+
+Requires Node 24 LTS and npm. The workspace contains `packages/chart`, `packages/viewer` and `apps/site`; package names are working names and not final.
+
+```bash
+npm install
+npm run build
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+npm run test:e2e
+```
+
+`npm run dev` starts the placeholder Vite site from `apps/site`. Before the first browser test run, install Chromium with `npx playwright install chromium`. `npm test` runs the Vitest unit suites, and `npm run test:e2e` runs the Playwright smoke test against the built workspace packages.
 
 ## Documentation
 

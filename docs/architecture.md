@@ -40,7 +40,7 @@ Tooling choices:
 
 - **Node 24 LTS and npm** for development, scripts and CI. npm workspaces link local packages automatically when an ordinary semver range matches the workspace version. There is no `workspace:` protocol and no second lockfile.
 - **Strict TypeScript** with ESM-only output, standard `exports` maps and generated declarations. No CommonJS build for the MVP.
-- **Vite** for the site, package builds and the development harness. **Vitest** shares the Vite transform pipeline for fast unit tests in Node.
+- **`tsc`** emits ESM packages and declarations for `packages/*`. **Vite** builds the site, runs the development harness and produces the browser-ready CDN bundle at release. **Vitest** shares Vite's transform pipeline for fast unit tests in Node.
 - **Playwright** drives real Chromium, Firefox and WebKit for rendering, audio, controls, custom element and embedding checks.
 - **ESLint and Prettier** for static checks and formatting.
 - **GitHub Actions** runs install from the lockfile, typecheck, lint, unit tests, browser tests and build. Deployment and publishing jobs are added with the site and release chunks.
