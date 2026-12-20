@@ -7,7 +7,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 - **Language and modules:** strict TypeScript, ESM-only packages with standard `exports` and generated type declarations.
 - **Tooling:** Node 24 LTS, npm workspaces, a single `package-lock.json`, Vite, Vitest, Playwright, ESLint, Prettier and GitHub Actions.
 - **Viewer:** Three.js behind an internal renderer boundary, Web Audio API for playback, and vanilla DOM with Shadow DOM for the built-in controls and custom element.
-- **Chart package:** pure TypeScript with zero runtime dependencies and no DOM, Node built-in or rendering APIs.
+- **Chart package:** pure TypeScript with zero runtime dependencies and no DOM, Node built-in or rendering APIs. It reads SRTB format 0, legacy absent-format and format 2 files, and writes modern format 2 (`binaryNotes`).
 - **Site:** static Vite and TypeScript app with no backend and no UI framework. Hosting is decided in the site chunk.
 - **Release:** ESM npm packages plus a browser-ready CDN bundle, with Changesets introduced when packaging starts.
 - **Runtime targets:** current evergreen browsers for the viewer, Node 24 LTS and npm for tooling, and a runtime-neutral chart package. Wider package-manager and runtime smoke tests are added on demand.
@@ -22,6 +22,7 @@ Planning docs are complete. Chunk 1 is the next piece of work.
 | 2 | SRTB notes and fixtures | Planned |
 | 3 | Timeline v1 and validators | Planned |
 | 4 | SRTB reader | Planned |
+| 4b | SRTB writer and round-trip | Planned |
 | 5 | Transport and clock | Planned |
 | 6 | Scene and time mapping | Planned |
 | 7 | Basic notes | Planned |
@@ -35,7 +36,7 @@ Planning docs are complete. Chunk 1 is the next piece of work.
 
 ## Chunks
 
-Chunks run in order by default. Once the Timeline draft exists after chunk 3, chunks 5 to 9 can overlap with the remaining chart work if parallel work is useful.
+Chunks run in order by default. Chunks 1 to 4b form the chart core that SpinXD Generator depends on, so finish them before starting the viewer engine. Once the Timeline draft exists after chunk 3, chunks 5 to 9 can overlap with chunks 4 and 4b if parallel work is useful. Chunk numbers 3 and 4 stay stable because Generator's plan links to them.
 
 ### Phase 1: Foundations
 
@@ -50,26 +51,33 @@ Chunks run in order by default. Once the Timeline draft exists after chunk 3, ch
 
 #### 2. SRTB notes and fixtures
 
-- **Outcome:** `docs/srtb-format.md` describing the real SRTB wrapper, metadata, clip timing, difficulty entries, note types, timing conversion inputs and known quirks. A committed fixture set of synthetic or original files covering default note types, BPM and signature changes, multiple difficulties and a nonstandard or RemiXD-style entry. Local checks against privately held SpinShare downloads confirm the notes.
+- **Outcome:** `docs/srtb-format.md` describing the real SRTB wrapper, metadata, clip timing, difficulty slots, note types, timing conversion inputs and known quirks. It covers format 0 float notes, legacy files without the format field, format 2 `binaryNotes`, active and inactive difficulty slots, pairing rules, curves, visibility and same-time ordering. The published knowledge base in SpinXD-Generator is a useful cited input, verified against our own fixtures. A committed fixture set of synthetic or original files covers default note types, BPM and signature changes, multiple difficulties and a RemiXD-style entry. Local checks against privately held SpinShare downloads confirm the notes.
 - **Done when:** the documented format answers everything the Timeline must represent, and all committed fixtures are synthetic, original or clearly licensed.
 - **Depends on:** nothing for research; fixture layout can follow chunk 1.
 - **Size:** M.
 
 #### 3. Timeline v1 and validators
 
-- **Outcome:** versioned Timeline types, runtime validation and timing helpers for bars, beats, BPM changes and signatures. The model stores every difficulty entry present, each with its own label, kind, rating, timing, notes and clip references.
-- **Done when:** valid fixture timelines pass, malformed timelines return clear errors, and timing helper tests cover static and changing tempo.
+- **Outcome:** `docs/timeline.md` plus versioned Timeline types, runtime validators and timing helpers. Timeline is the single write-capable contract for reading, writing and rendering. It covers track metadata and asset references, difficulty slots with type, label, rating and active flag, clip data, BPM markers, time signatures, cue points, note pairing and curves, visibility, lanes, ordering, and an explicit time base and audio-offset mapping. It is JSON-serialisable so Generator's Rust side can emit it. The viewer exposes only active difficulties, while all slots are preserved for round trips.
+- **Done when:** the contract covers both Generator's write inputs and the viewer's render needs, valid fixture timelines pass, malformed timelines return clear errors, and timing helper tests cover static and changing tempo.
 - **Depends on:** chunk 2.
-- **Size:** M.
+- **Size:** M/L.
 
 #### 4. SRTB reader
 
-- **Outcome:** conversion from raw `.srtb` text, bytes or objects into a Timeline. Lenient handling of missing or unusual fields, standard difficulty labels including RemiXD, fallback labels for unknown kinds, and all default note types.
-- **Done when:** committed fixtures and private real charts convert with notes, timing and all difficulty entries intact, and unit tests pass.
+- **Outcome:** conversion from raw `.srtb` text, bytes or objects into a Timeline. Supports format 0, legacy files without a format field and format 2 `binaryNotes`. Lenient handling of missing or unusual fields, all six difficulty slots including inactive ones, standard labels including RemiXD, fallback labels for unknown kinds, and all default note types.
+- **Done when:** committed fixtures and private real charts convert with notes, pairing, timing markers, metadata, clip data and all difficulty slots intact, and unit tests pass.
 - **Depends on:** chunk 3.
 - **Size:** M/L.
 
-The SRTB writer is not on the viewer's critical path. It is in the post-MVP backlog and should be pulled forward when Generator needs it.
+#### 4b. SRTB writer and round-trip
+
+- **Outcome:** writes a Timeline to a modern-schema `.srtb` using format 2 (`noteSerializationFormat: 2`, `binaryNotes`, 100,000 ticks per second). Unknown-field preservation for legacy charts is best effort. `docs/srtb-format.md` documents the write mapping, and the chart package can be handed to Generator as an `npm pack` tarball or an early `0.x` npm release once its name is fixed.
+- **Done when:** fixture and permitted real charts round-trip notes, pairing, timing markers, time signatures, cue points, metadata, difficulty slots, clip data and asset references without semantic loss; the reader accepts the writer's output; private legacy charts parse without regressions; and the packed tarball installs in a fresh test project with parser, writer, validators and types available.
+- **Depends on:** chunks 3 and 4.
+- **Size:** M/L.
+
+This chunk needs to land early because Generator's chart-core chunks 2 to 4 depend on the Timeline contract, the reader and the writer.
 
 ### Phase 3: Viewer engine
 
@@ -113,7 +121,7 @@ The SRTB writer is not on the viewer's critical path. It is in the post-MVP back
 #### 10. Public API and built-in controls
 
 - **Outcome:** `createViewer` controller with load, play, pause, restart, seek, time setting, playback rate, volume and mute, difficulty listing and switching, events and error states. Built-in Shadow DOM controls cover play and pause, restart, a timeline scrubber with current and total time, speed, volume and mute, difficulty selection, keyboard shortcuts and touch targets. `controls: false` hides the overlay, and host-driven time is supported.
-- **Done when:** a small page can drive a preview entirely through the API, a fixture with multiple difficulties including a nonstandard entry switches mid-playback without changing time, and built-in controls pass browser tests.
+- **Done when:** a small page can drive a preview entirely through the API, a fixture with multiple active difficulties including a RemiXD-style entry switches mid-playback without changing time, inactive slots stay out of the selector, and built-in controls pass browser tests.
 - **Depends on:** chunks 5, 6 and 8.
 - **Size:** M.
 
@@ -149,7 +157,7 @@ The SRTB writer is not on the viewer's critical path. It is in the post-MVP back
 
 ## Gates
 
-- **Chart core proven:** chunks 2 to 4 are done. A real chart converts to a Timeline, all difficulty entries are preserved, and timing tests pass.
+- **Chart core proven:** chunks 2 to 4b are done. `docs/timeline.md` and `docs/srtb-format.md` are written, real charts convert to a Timeline, all difficulty slots are preserved, format 2 files write and round-trip without semantic loss, the writer's output reads back, timing tests pass, and the packed chart package installs in a fresh project. Generator can consume the package from here.
 - **Playable engine:** chunks 5 to 9 are done. The development harness plays and scrubs real charts in sync with audio across every default note type.
 - **Embeddable MVP:** chunks 10 to 12 are done. The standalone site, JavaScript API and plain HTML custom element all work from the same engine, including mid-playback difficulty switching and seeking.
 - **Release:** chunks 13 and 14 are done. All MVP acceptance criteria pass and the packages install cleanly from tarballs.
@@ -164,7 +172,10 @@ The SRTB writer is not on the viewer's critical path. It is in the post-MVP back
 
 ## Risks and mitigations
 
-- **Unknown SRTB details:** chunk 2 runs before production parser work, uses local SpinShare charts for validation and keeps parsing lenient.
+- **Unknown SRTB details:** chunk 2 runs before production parser work, uses the published Generator knowledge base as a cited input, validates against local SpinShare charts and keeps parsing lenient.
+- **Cross-repo contract drift:** Timeline is both a read and a write contract, so `docs/timeline.md` defines it before parser or writer work. JSON-serialisable types, runtime validators and fixture round trips catch mismatches between Rust output and TypeScript. Generator's plan links to the viewer-owned contract and chunk numbers 3, 4 and 4b.
+- **Dependency timing with Generator:** Generator's chart-core chunks wait on viewer chunks 3, 4 and 4b. Finish chunks 1 to 4b before the viewer engine, keep Generator's audio chunks unblocked, and hand over a packed chart package as soon as chunk 4b passes.
+- **Early package handoff:** Generator needs the chart package before the viewer 0.1.0 release. Chunk 4b includes an `npm pack` tarball smoke test, and an early `0.x` package can be published once the package name is fixed instead of relying on relative paths.
 - **Visual scope creep:** chunk 9 is time-boxed to readability and the default look. No skins, stages or particle work in the MVP.
 - **Audio sync and browser audio differences:** one clock abstraction, deterministic rendering from time, unit tests around state and rate, and a real-browser pass before release.
 - **Performance on dense charts and mobile devices:** instancing, pooling, deterministic fixtures and a stress fixture in chunk 13. Exact low-end targets stay open until measured.
@@ -174,9 +185,9 @@ The SRTB writer is not on the viewer's critical path. It is in the post-MVP back
 
 ## Post-MVP backlog
 
-Not commitments and not ordered strictly, except that the writer is the first likely pull-forward.
+Not commitments and not ordered strictly.
 
-- SRTB writer and round-trip tests, pulled forward when Generator needs export.
+- Full preservation of legacy or unknown SRTB fields in the writer, beyond the semantic round trip in chunk 4b.
 - iframe embed route on the standalone site.
 - Zip and game-backup loading as a convenience input.
 - Customisable highways, wheel, note styles, skins and unlockable themes.

@@ -10,19 +10,20 @@ SpinXD Viewer plays a chart alongside its song and renders a game-style view of 
 ## Planned features
 
 - Load a `.srtb` chart and its audio from files, blobs or URLs.
-- Preview every difficulty present in the chart and switch between them at any time, including mid-playback, without losing your place.
+- Preview every active difficulty in the chart and switch between them at any time, including mid-playback, without losing your place.
 - Render a readable 3D gameplay-style view close to the game's default look, with a simple original backdrop.
 - Audio-synced playback with built-in player controls: play and pause, restart, timeline scrubber, speed, volume, mute and keyboard shortcuts.
 - Sensible built-in controls, plus a JavaScript API for hosts that want to use their own UI.
 - A `<spinxd-viewer>` custom element for plain HTML pages.
 - A standalone viewer site and demo, with an iframe embed page later.
 - One installable viewer package, with no Three.js setup or SRTB parsing required by the host.
+- A reusable chart package that reads format 0, legacy and format 2 `.srtb` files, validates the shared Timeline model and writes modern format 2 `.srtb` files for tools such as SpinXD Generator.
 - Accept an already-parsed timeline from editors and tools, so unsaved charts can be previewed live.
 
 ## Not planned for now
 
 - Gameplay, scoring, input or hit judgement.
-- Chart creation, editing or export.
+- Chart creation, editing or export UI in the viewer.
 - Chart quality checks or linting.
 - Replays or leaderboards.
 - Customisable highways, wheels or note styles, unlockable skins and per-song stage recreations in the MVP.
@@ -48,7 +49,7 @@ The package and element names below are working names and are not final.
 ></spinxd-viewer>
 ```
 
-Importing the element entry registers `<spinxd-viewer>`. It fetches the files, parses the chart, renders the preview and shows the built-in player controls, including a selector for every difficulty in the chart.
+Importing the element entry registers `<spinxd-viewer>`. It fetches the files, parses the chart, renders the preview and shows the built-in player controls, including a selector for every active difficulty in the chart.
 
 ### From JavaScript
 

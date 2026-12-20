@@ -14,12 +14,23 @@ The first usable release is an embeddable preview player. It plays a chart in sy
 - Accept a pre-parsed Timeline from hosts such as editors.
 - Report clear errors for unreadable charts, missing audio, unsupported browsers and malformed timelines.
 
+### Shared chart package and contract
+
+- Timeline is the single versioned, JSON-serialisable contract for Generator, the chart package and the viewer. Its fields, versioning and time base are documented in `docs/timeline.md` before parser, writer or viewer engine work.
+- The chart package reads SRTB format 0, legacy files without a format field and format 2 `binaryNotes`.
+- The writer emits modern-schema SRTB using format 2 at 100,000 ticks per second. It lands early in Phase 2 as chunk 4b because Generator depends on it.
+- Round trips preserve notes, pairing, timing markers, time signatures, cue points, metadata, all difficulty slots, clip data and asset references. Preserving every legacy or unknown field is best effort.
+- Timeline playback time is audio-clip seconds. The first BPM marker's `clipTime` is the audio offset, notes are normalised on read and the writer reverses that conversion.
+- The Timeline carries write-only fields such as asset references, marker types and clip transitions. The renderer ignores those and derives playback structures from the same contract.
+- After chunk 4b, Generator can consume the chart package from a packed npm tarball or an early `0.x` npm release, without a relative link between checkouts.
+
 ### Difficulties
 
-- Preserve and expose every difficulty entry present in the chart, not just a fixed Easy to XD list.
-- Show standard labels and ratings where known, including RemiXD. Unknown or custom difficulty kinds still appear with a fallback label if their notes can be read.
-- List only the difficulties present in the loaded chart, hiding the selector when there is only one.
-- Allow switching between any available difficulties at any time, including mid-playback, without reloading the chart.
+- Preserve all six difficulty slots in the Timeline with their slot order, type, label, rating and active flag so the writer can round-trip charts.
+- Expose only active difficulty slots in the viewer. Inactive slots can contain stale notes and are never listed or rendered.
+- Show standard labels and ratings for active difficulties, including RemiXD. Active unknown or custom difficulty kinds still appear with a fallback label if their notes can be read.
+- List only the active difficulties in the loaded chart, hiding the selector when there is only one.
+- Allow switching between any active difficulties at any time, including mid-playback, without reloading the chart.
 - Keep the current playback time when switching and immediately replace the visible notes, timing and difficulty information.
 - Treat charts where different difficulties use different audio clips as an edge case for later. The MVP assumes the supplied audio covers the selected difficulties.
 
@@ -41,7 +52,7 @@ The first usable release is an embeddable preview player. It plays a chart in sy
 - A timeline scrubber with current time and total duration, supporting click and drag seeking. Seeking while paused stays paused; seeking while playing continues from the new position.
 - Playback speed selection.
 - Volume and mute controls.
-- Difficulty selector covering every difficulty in the chart.
+- Difficulty selector covering every active difficulty in the chart.
 - Basic keyboard shortcuts, such as Space for play or pause and arrow keys for seeking.
 - Clear loading, error and ended states, with replay or seeking available after the chart ends.
 - Built-in controls enabled by default, with touch-friendly targets.
@@ -62,7 +73,7 @@ The first usable release is an embeddable preview player. It plays a chart in sy
 - No game soundtrack, official chart data, game art, fonts, logos or other proprietary assets in the repository, packages or public demo.
 - No third-party SpinShare charts, audio or art in the public repository or demo unless there is explicit permission to redistribute them.
 - Charts downloaded through SpinShare may be used locally for compatibility testing only.
-- Committed test fixtures are synthetic, original or clearly licensed, and cover default note types, timing changes, multiple difficulties and a nonstandard or RemiXD-style entry.
+- Committed test fixtures are synthetic, original or clearly licensed, and cover default note types, timing changes, format 0 and format 2, multiple active difficulties, an inactive slot that must stay hidden and a RemiXD-style entry.
 - The public demo uses original or CC0 audio, chart and art, with source, author and licence recorded in the repository.
 
 ### Support targets
@@ -78,21 +89,22 @@ The first usable release is an embeddable preview player. It plays a chart in sy
 The MVP is done when all of these are true:
 
 1. A page with no framework and no build step can import the element entry, pass chart and audio URLs, and get a working preview with built-in controls.
-2. A host application can install one package, pass a `.srtb` `File`/`Blob` and an audio `File`/`Blob`, and play, pause, restart, seek, change speed, adjust volume and switch difficulty through the API.
-3. A host can pass a Timeline directly and update it without re-encoding an `.srtb` file.
-4. A chart with BPM and signature changes stays in sync with its audio across playback, seeking, speed changes and difficulty switching.
-5. Every default note type renders correctly, and dense sections, holds and long beat bars remain readable in the default-style view.
-6. A chart with multiple difficulties, including a nonstandard or RemiXD-style entry, lists every entry in the selector; switching mid-playback keeps the same playback time, updates the notes, timing and rating, and leaves no stale notes.
-7. The built-in controls cover play and pause, restart, the timeline scrubber, speed, volume and mute, difficulty selection and keyboard shortcuts, and the API exposes the same capabilities.
-8. The standalone demo opens local files entirely in the browser, matches the embedded viewer's behaviour, and its demo assets are original or CC0 with provenance recorded.
-9. Destroying the viewer or reloading a chart releases audio and rendering resources, with no leaked loops or stale visual state.
-10. No game art, fonts, audio, logos, chart data or other proprietary assets ship with the repository, packages or public demo.
+2. The chart package reads format 0, legacy absent-format and format 2 fixtures; writes modern format 2 SRTB; round-trips notes, pairing, timing markers, metadata, difficulty slots, clip data and asset references without semantic loss; and installs from a packed tarball in a fresh project. Generator can consume it from there.
+3. A host application can install one package, pass a `.srtb` `File`/`Blob` and an audio `File`/`Blob`, and play, pause, restart, seek, change speed, adjust volume and switch difficulty through the API.
+4. A host can pass a Timeline directly and update it without re-encoding an `.srtb` file.
+5. A chart with BPM and signature changes stays in sync with its audio across playback, seeking, speed changes and difficulty switching.
+6. Every default note type renders correctly, and dense sections, holds and long beat bars remain readable in the default-style view.
+7. A chart with multiple active difficulties, including a RemiXD-style entry, lists only its active slots and hides any inactive slot; switching mid-playback keeps the same playback time, updates the notes, timing and rating, and leaves no stale notes.
+8. The built-in controls cover play and pause, restart, the timeline scrubber, speed, volume and mute, difficulty selection and keyboard shortcuts, and the API exposes the same capabilities.
+9. The standalone demo opens local files entirely in the browser, matches the embedded viewer's behaviour, and its demo assets are original or CC0 with provenance recorded.
+10. Destroying the viewer or reloading a chart releases audio and rendering resources, with no leaked loops or stale visual state.
+11. No game art, fonts, audio, logos, chart data or other proprietary assets ship with the repository, packages or public demo.
 
 ## Explicit non-goals for the MVP
 
 - Gameplay, input handling, scoring, hit judgement or combo systems.
-- Chart creation, editing, exporting or validation beyond structural parsing.
-- The SRTB writer on the viewer critical path. It is added when Generator needs it, or pulled forward separately.
+- Chart creation, editing or export UI in the viewer. Generator handles generation and editing; the chart package only handles format reading, structural validation and writing.
+- Full preservation of every legacy or unknown field from old SRTB charts in the writer. Semantic round trips are the release gate.
 - Charting quality advice, playability warnings or standards enforcement.
 - Customisable highways, wheel, notes, skins, unlockable themes or per-song stage recreations.
 - Modcharts such as Chroma or dynamic track speed.
@@ -106,7 +118,7 @@ The MVP is done when all of these are true:
 
 These are possible follow-ups, not commitments. Each should be picked up only when it supports the core embedding use case.
 
-- SRTB writer and round-trip tests, pulled forward for Generator.
+- Full legacy and unknown-field preservation in the SRTB writer beyond the semantic round trip.
 - iframe embed route on the standalone site.
 - Zip and game-backup loading as a convenience input.
 - Customisable highway, wheel and note styles, skins and unlockable themes.
@@ -121,7 +133,7 @@ These are possible follow-ups, not commitments. Each should be picked up only wh
 
 ## Delivery order
 
-The [delivery plan](plan.md) breaks the MVP into fourteen small chunks with finish lines, gates, a per-chunk definition of done and a status table. This document defines the boundary; the plan defines how we get there.
+The [delivery plan](plan.md) breaks the MVP into small chunks with finish lines, gates, a per-chunk definition of done and a status table. It includes early chart-core chunk 4b for the SRTB writer because Generator depends on it. This document defines the boundary; the plan defines how we get there.
 
 ## Open questions
 

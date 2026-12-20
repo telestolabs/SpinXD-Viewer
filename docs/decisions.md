@@ -6,17 +6,17 @@ This file records choices that shape SpinXD Viewer and keeps open questions visi
 
 | ID | Topic | Decision |
 | --- | --- | --- |
-| D1 | Product | A preview-only 3D chart viewer for the MVP: audio-synced playback, every difficulty selectable mid-playback, transport controls and embedding. It is not a game clone, editor or customisation tool. |
+| D1 | Product | A preview-only 3D chart viewer for the MVP: audio-synced playback, every active difficulty selectable mid-playback, transport controls and embedding. It is not a game clone, editor or customisation tool. |
 | D2 | Platform | Web-native TypeScript in the browser, using Three.js for rendering and Web Audio for playback timing. Not a Unity WebGL build. |
 | D3 | Repository boundary | This repository owns the viewer, the chart/timeline package and the standalone site. SpinXD Generator consumes these packages; nothing here imports or depends on Generator. |
 | D4 | Public developer experience | One installable viewer package. The primary input is a raw `.srtb` file plus audio. Built-in controls are on by default. The internal chart/timeline package is transparent to embedders. |
 | D5 | Public surfaces | A JavaScript API first, with a thin `<spinxd-viewer>` custom element over the same engine. The standalone site and demo come alongside. An iframe embed page is a thin route on the site and comes later. |
 | D6 | Visual target | The MVP is a readable, default-game-style gameplay view: accurate timing, lanes, colours, note types, holds, beat bars, spins and scratches. Glow, particles and materials are simple rather than pixel-matched. The backdrop is a simple original animated scene; stages, menus and unlockable styles are later. |
 | D7 | Visual assets | Clean-room visuals and original assets only. No ripped game art, fonts, logos, audio or UI. The parser and renderer rely on public format knowledge, privately held chart files and visual reference captures, not game code or asset extraction. |
-| D8 | Timeline boundary | The renderer consumes only a normalised, versioned Timeline model. The Timeline keeps every difficulty entry present in the chart, each with its own label, rating, timing, notes and clip references. Raw SRTB quirks stop at the parser. |
+| D8 | Timeline boundary | Timeline is the single versioned, write-capable contract for reading, writing and rendering. It preserves all six difficulty slots with their active flag, labels, ratings, timing, notes, clip data and asset references. The viewer lists only active difficulties. Raw SRTB quirks stop at the parser and format. |
 | D9 | Validation split | The parser is lenient and only reports structural or format problems. Charting quality checks, linting and playability opinions are out of scope. |
 | D10 | Playback model | The audio clock is authoritative during playback. Transport is separate from rendering, and hosts can either let the viewer own playback or drive the current time themselves. |
-| D11 | Licence | AGPL-3.0 for now, matching SpinXD Generator. Revisit before the first public package release and before accepting outside contributions. |
+| D11 | Licence | AGPL-3.0 for now, provisional. Revisit before the first public package release and before accepting outside contributions, and align the wording with SpinXD Generator's AGPL-3.0-or-later then. |
 | D12 | Tooling and package manager | Node 24 LTS and npm workspaces with a single `package-lock.json`, npm scripts and npm in CI. npm is the default package manager; pnpm and the `workspace:` protocol are not used for development. Vite, Vitest, Playwright, ESLint, Prettier and GitHub Actions are the base toolchain. Changesets is added when packaging starts. |
 | D13 | Language and module format | Strict TypeScript and ESM-only packages with standard `exports` maps and generated type declarations. No CommonJS build for the MVP. |
 | D14 | Package runtime boundaries | The chart package is pure TypeScript with zero runtime dependencies and no DOM, Node built-in, audio or rendering APIs. The viewer depends on the chart package and Three.js and runs in the browser, with Three.js kept behind an internal renderer boundary. Published code is safe to import server-side; DOM work starts only in the browser. |
@@ -24,7 +24,8 @@ This file records choices that shape SpinXD Viewer and keeps open questions visi
 | D16 | MVP player controls | Play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, difficulty selector, keyboard shortcuts, touch-friendly targets, and loading, error and ended states. Built-in controls are on by default and disabled with `controls: false`. The API exposes the same capabilities plus host-driven time. Section looping, a waveform, fullscreen, camera modes and hitsounds are later. |
 | D17 | Fixtures and demo content | Committed fixtures and public demo assets must be synthetic, original or permissively licensed. The public demo uses original or CC0 audio, chart and art, with provenance recorded. No game soundtrack, official chart data, game art, or third-party SpinShare charts and audio unless there is explicit permission to redistribute them. Charts downloaded through SpinShare may be used locally for compatibility testing only. |
 | D18 | Runtime and consumer support tiers | Primary target: Node 24 LTS and npm for tooling, modern evergreen browsers for the viewer, and a runtime-neutral chart package. Published packages are standard npm-registry ESM packages. Consumer smoke tests for pnpm, Yarn and Bun, chart tests under Bun and Deno, and real Safari or mobile checks are added on demand after the MVP. Tauri and Electron work through their webview; native mobile is out of scope. |
-| D19 | Delivery plan | The MVP is split into fourteen chunks in [plan.md](plan.md), with gates, a per-chunk definition of done and a post-MVP backlog. The plan is updated as chunks land, and new ideas go to the backlog by default. |
+| D19 | Delivery plan | The MVP is split into the chunks in [plan.md](plan.md), including early chart-core chunk 4b for the SRTB writer, with gates, a per-chunk definition of done and a post-MVP backlog. The plan is updated as chunks land, and new ideas go to the backlog by default. |
+| D20 | SRTB writer and handoff | The writer lands in Phase 2 as chunk 4b, not post-MVP, because SpinXD Generator depends on it. The reader accepts format 0, legacy absent-format and format 2; the writer emits modern format 2 `binaryNotes` at 100,000 ticks per second. Round trips preserve notes, pairing, timing markers, metadata, difficulty slots, clip data and asset references; legacy unknown-field preservation is best effort. Generator consumes the chart package as a packed npm tarball or an early `0.x` npm release. |
 
 ## Notes on key decisions
 
@@ -32,7 +33,7 @@ This file records choices that shape SpinXD Viewer and keeps open questions visi
 
 SpinXD Viewer must stand on its own as a dependency that anyone can adopt. The chart package therefore lives with the viewer instead of in Generator. Embedders install the viewer package, which brings the chart package in as a dependency and exposes raw `.srtb` loading directly.
 
-Generator imports the chart package for SRTB read, write and structural validation, and imports the viewer package for previews. Generator keeps generation, editing, packaging and install logic. It does not provide any parsing, timing or rendering code to this project.
+Generator imports the chart package for SRTB read, write and structural validation, emits JSON-serialisable Timelines from its Rust side, and imports the viewer package for previews later. Generator keeps generation, editing, packaging and install logic. It does not provide any parsing, timing or rendering code to this project.
 
 This replaces the earlier Generator planning note that gave SRTB ownership to Generator. The format layer belongs to this repository; generation and editing belong to Generator.
 
@@ -51,11 +52,33 @@ npm is the package manager most contributors already have and ships with Node. S
 
 npm is less strict than pnpm about undeclared transitive dependencies. Installing packed tarballs into fresh test projects before release catches missing dependency declarations, and CI always installs from the lockfile. Consumers remain free to install the published packages with npm, pnpm, Yarn or Bun.
 
+### Timeline as the shared read/write contract (D8, D20)
+
+The Timeline is not only playback data. It is the single JSON-serialisable contract used by Generator when producing a chart, by the chart package when reading or writing SRTB, and by the viewer when rendering. The written specification lives in `docs/timeline.md`, is owned by this repository and is linked from Generator's plan.
+
+It carries both render inputs and fields only the writer needs:
+
+- Track metadata and asset references for the audio clip and album art.
+- All six difficulty slots, each with its type, label, rating, active flag, timing, notes, clip data and asset references.
+- Per-difficulty clip data such as clip index, start and end bars and transition settings.
+- BPM markers, time signatures and cue points with their marker types preserved, not just a precomputed note list.
+- Note pairing and curve data for holds and sliders, beat holds and releases, and spin or scratch windows, plus colours, visibility, columns and same-time ordering.
+
+The renderer ignores write-only fields and derives its playback structures from the same Timeline. If something cannot be represented cleanly, the fix belongs in the contract or chart package, not in host-specific branches.
+
+The planned time base is audio-clip seconds. BPM markers and cue points already use that base. The first BPM marker's `clipTime` is the audio offset, notes are normalised to audio time when read (`audio time = offset + source note time`), and the writer subtracts the offset before converting notes back to integer ticks.
+
 ### Difficulties (D8, D16)
 
-Every difficulty entry present in a chart is preserved and selectable, not just the standard Easy to XD set. Standard kinds get their usual labels and ratings, including RemiXD where present. Unknown or custom difficulty kinds still appear with a fallback label instead of being dropped.
+The Timeline preserves all six difficulty slots and their active flags so the writer can round-trip charts. The viewer exposes only active slots. Inactive slots can contain stale notes and must never appear in the selector or render.
 
-The built-in selector lists only the difficulties in the loaded chart and is hidden when there is only one. Switching difficulty keeps the current playback position and swaps the active notes and timing. The MVP assumes the supplied audio covers the selected difficulties; charts whose difficulties use different audio clips are an edge case for later.
+Active standard kinds get their usual labels and ratings, including RemiXD. Active unknown or custom kinds still appear with a fallback label instead of being dropped. The built-in selector lists only the active difficulties in the loaded chart and is hidden when there is only one. Switching difficulty keeps the current playback position and swaps the active notes and timing. The MVP assumes the supplied audio covers the selected difficulties; charts whose difficulties use different audio clips are an edge case for later.
+
+### SRTB writer and Generator handoff (D20)
+
+The reader accepts format 0 float notes, legacy files without a format field and format 2 `binaryNotes`. The writer emits the modern schema using format 2 at 100,000 ticks per second. Semantic round trips for notes, pairing, timing markers, metadata, difficulty slots, clip data and asset references are the release gate. Preserving every legacy or unknown field from old charts is best effort, not a guarantee.
+
+The writer is chunk 4b, directly after the reader, because Generator's chart-core chunks wait on our Timeline, reader and writer. Chunk numbers 3 and 4 stay stable so Generator's plan can keep linking to them. Generator consumes the chart package through a packed npm tarball or an early `0.x` npm release rather than a relative path, so chunk 4b includes a tarball smoke test.
 
 ### Visual bar and content policy (D6, D7, D17)
 
@@ -80,17 +103,20 @@ Keeping AGPL-3.0 now is low risk: nothing is published and the project can be re
 
 Because the goal is adoption by third-party sites, this decision should be reviewed before the first public package release.
 
+SpinXD Generator's plan currently records AGPL-3.0-or-later while this repository says AGPL-3.0. Both are AGPL today, and the wording can be aligned when the licence is reviewed. Generator's plan also still lists the viewer licence as undecided in one section, which is stale now that D11 records AGPL-3.0 as provisional.
+
 ## Open questions
 
 These do not block documentation or initial scaffolding, but should be settled before they become expensive to change.
 
-- Final package names, npm scope, custom element tag and site domain.
-- The full Timeline schema, versioning rules and how unknown or unsupported fields are represented.
+- Final package names, npm scope, custom element tag and site domain. The chart package name and scope are needed earlier than the viewer release so Generator can consume it after chunk 4b.
+- The full Timeline fields, versioning rules and how unknown or unsupported fields are represented in `docs/timeline.md`.
 - Exact public API names, options, controller methods and events, including whether `createViewer` returns synchronously and how readiness is reported.
 - Default difficulty selection, exact built-in control layout and keyboard bindings.
 - Pitch behaviour when playback speed changes. The simplest option lets pitch follow the playback rate.
-- Details of older or unusual SRTB data, multiple audio clips and clip transitions in the MVP parser and renderer.
-- When the SRTB writer and round-trip tests are pulled forward for Generator.
+- Handling of multiple audio clips and clip transitions in the MVP parser and renderer.
+- How much legacy or unknown SRTB field preservation the writer attempts beyond the semantic round trip.
+- Whether Generator consumes the chart package from a packed tarball or an early `0.x` npm release, and when that release is cut.
 - Whether and when zip or game-backup loading becomes a first-class input.
 - Modchart support, such as Chroma and dynamic track speed, and whether it belongs in the viewer or a separate extension.
 - How much of the backdrop reacts to audio while staying cheap to render.
@@ -99,4 +125,5 @@ These do not block documentation or initial scaffolding, but should be settled b
 - Minimum browser versions and performance targets on lower-end devices.
 - Which reference captures define the default look for chunk 9.
 - Contributor process if the licence is changed to a permissive one, such as a CLA or equivalent.
+- Whether to align this repository's licence wording with Generator's AGPL-3.0-or-later before the first public package release.
 - When to add consumer and runtime smoke matrices for pnpm, Yarn, Bun, Deno, SSR frameworks and real Safari or mobile devices.

@@ -49,15 +49,18 @@ Tooling choices:
 
 Internal dependencies use ordinary version ranges. During development npm links the matching local package; when published, the same range tells consumers which chart package version works with that viewer version.
 
+Generator consumes the chart package before the viewer's 0.1.0 release. From chunk 4b, the chart package is handed over as a packed npm tarball or an early `0.x` npm release. Relative paths between checkouts are for local experiments only and are not used in CI.
+
 ## Package responsibilities
 
 ### Chart package
 
-- Converts raw `.srtb` data into the normalised Timeline model.
-- Serialises timelines back to valid SRTB data for Generator and other tools. The writer lands after the viewer MVP unless pulled forward for Generator.
+- Converts raw `.srtb` data into the Timeline model. The reader accepts format 0 float notes, legacy files without a format field and format 2 `binaryNotes`.
+- Serialises timelines back to modern-schema `.srtb` using format 2 (`noteSerializationFormat: 2`, `binaryNotes`, 100,000 ticks per second). The writer is chunk 4b and lands before the viewer engine because Generator depends on it.
+- Round trips preserve notes, pairing, timing markers, time signatures, cue points, metadata, difficulty slots, clip data and asset references. Preserving every legacy or unknown field from old charts is best effort, not a release gate.
 - Reports structural problems clearly, but does not reject charts for style or playability reasons.
-- Preserves unknown or unsupported data where practical so read-write round trips do not silently lose information.
 - Contains no Three.js, DOM, audio, rendering or Node built-in APIs. Inputs are plain strings, byte arrays or objects, which keeps it runtime-neutral.
+- Is consumable by Generator through a packed npm tarball or an early `0.x` npm release. Chunk 4b verifies that the packed tarball installs cleanly in a fresh project.
 
 ### Viewer package
 
@@ -96,25 +99,35 @@ Internal dependencies use ordinary version ranges. During development npm links 
 
 - External embedders start at the viewer package and pass raw chart data plus audio.
 - The viewer parses raw chart data through the chart package, then hands only the Timeline to playback and rendering.
-- Generator uses the chart package directly for file reading, writing and validation, and can hand a Timeline it already holds to the viewer without encoding it first.
+- Generator's Rust side emits JSON-serialisable Timeline data and uses the chart package to validate and write `.srtb` files. It can also hand a Timeline it already holds to the viewer without encoding it first.
 - Nothing flows from Generator into this repository.
 
 ## Timeline contract
 
-The Timeline is the stable boundary between formats, playback and rendering. Exact fields will be defined in code and a schema document, but it must cover:
+The Timeline is the single write-capable contract between Generator, the chart package, playback and rendering. `docs/timeline.md`, delivered in chunk 3, defines the fields, versioning rules and time base. It is JSON-serialisable so Generator's Rust side can produce it, and validators run at package and viewer boundaries.
 
-- A format version, so hosts and stored timelines can be checked against what the viewer understands.
-- Track metadata: title, artist, charter and other display information.
-- Audio clip references, without embedding audio data in the timeline.
-- Timing data: BPM changes, time signatures and cue points, with notes resolved to absolute time in seconds.
-- An ordered list of every difficulty entry present in the source chart. Each entry has a stable identifier, kind, display label, rating, its own timing data, its own notes and its clip references.
-- Standard difficulty labels for Easy, Normal, Hard, Expert, XD and RemiXD where present. Unknown or custom kinds still get a fallback label when their notes can be read.
-- Note events covering every default note type: matched notes, tap notes, holds and hold points, spins, scratches, beat notes and beat releases.
-- Lane, colour and duration information where the note type needs it.
+It must cover:
 
-The Timeline is self-contained per difficulty. Switching difficulty does not reparse the source file; it selects another difficulty entry and resets derived visual state at the current time.
+- A format version, so hosts, generators and stored timelines can be checked against what the reader, writer and viewer understand.
+- Track metadata such as title, artist, charter and display fields, plus asset references for the audio clip and album art. Media bytes are never embedded in the Timeline.
+- All six difficulty slots in slot order, each with its difficulty type, active flag, display label, rating, its own timing data, notes, clip data and asset references. Standard labels cover Easy, Normal, Hard, Expert, XD and RemiXD. Active unknown or custom kinds still get a fallback label when their notes can be read.
+- Per-difficulty clip data: clip index, start and end bars, transition modes, transition values and offsets.
+- BPM markers with their timing and marker type, time signatures and cue points. These are kept as structured markers rather than flattened into note times.
+- Note events for every default note type: matched notes, tap notes, holds and hold points, spins, scratches, beat notes and beat releases. The data includes pairing and durations, hold curve types, release and liftoff markers, explicit spin or scratch ends, colour and visibility, column, and same-time ordering.
 
-The renderer must never branch on raw SRTB fields. If a chart cannot be represented cleanly in the Timeline, the right fix is usually in the chart package, not in the renderer or the public API.
+### Time base and offset
+
+Timeline playback time is audio-clip seconds. BPM markers and cue points already use that base.
+
+The first BPM marker's `clipTime` is the audio offset. Source notes use chart-timeline seconds, so the reader normalises them with `audio time = offset + source note time`. The writer subtracts the offset before converting notes back to 100,000-tick integers. The transport, renderer and host-driven time therefore never need to know about the source offset; the conversion exists only at the chart package boundary.
+
+### Write-only fields and rendering
+
+The Timeline carries fields that only the writer needs, such as asset references, marker types and clip transitions. The renderer ignores those and derives its own playback structures from the same Timeline. Hosts, Generator and the viewer all speak one contract.
+
+The Timeline is self-contained per difficulty. The viewer exposes only active difficulty slots; inactive slots can hold stale notes and are preserved solely for round trips. Switching difficulty does not reparse the source file; it selects another active difficulty entry and resets derived visual state at the current time.
+
+The renderer must never branch on raw SRTB fields. If a chart cannot be represented cleanly in the Timeline, the right fix is usually in the contract or chart package, not in the renderer or the public API.
 
 ## Playback and timing
 
@@ -123,7 +136,7 @@ The renderer must never branch on raw SRTB fields. If a chart cannot be represen
 - **Two modes.** In normal embeds the viewer owns the audio and transport through the built-in controls. In host-driven mode the viewer renders at a time supplied by the host, which lets an editor drive the preview alongside its own playback engine.
 - **Seeking.** A seek updates the audio position and render time together. Seeking while paused stays paused; seeking while playing resumes from the new position. Dragging a scrubber gives the same result as setting the time directly.
 - **Rate changes.** Playback speed affects transport timing without changing chart data. Pitched or pitch-preserved playback is an implementation detail to settle in the transport chunk.
-- **Difficulty switching.** Switching keeps the current time, selects the new difficulty entry and clears derived per-note visual state so no stale notes remain.
+- **Difficulty switching.** Switching keeps the current time, selects the new active difficulty entry and clears derived per-note visual state so no stale notes remain.
 - **Autoplay rules.** Browsers block audio until a user gesture. Built-in controls naturally satisfy this; hosts calling `play()` programmatically must account for it.
 - **End state.** Reaching the end stops playback in a clear finished state, with restart or seeking available.
 
@@ -161,7 +174,7 @@ viewer.setTime(42.5);       // set current time without starting playback
 viewer.setPlaybackRate(0.75);
 viewer.setVolume(0.8);
 viewer.setMuted(true);
-viewer.getDifficulties();   // every difficulty entry in the chart
+viewer.getDifficulties();   // active difficulty entries in the chart
 viewer.setDifficulty("hard");
 viewer.destroy();
 ```
@@ -187,7 +200,7 @@ viewer.destroy();
 - Importing the element entry registers the tag. A programmatic registration helper can allow a different tag name if needed.
 - URL attributes cover the simple case. For `File`, `Blob`, `ArrayBuffer` or Timeline input, hosts set properties on the element.
 - The element forwards to the same controller as the JavaScript API. It has no renderer or timing code of its own.
-- Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, and a difficulty selector listing every difficulty in the chart when there is more than one.
+- Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, and a difficulty selector listing every active difficulty in the chart when there is more than one.
 
 ### Iframe page
 
@@ -197,7 +210,8 @@ viewer.destroy();
 
 ## Inputs, content and loading
 
-- Raw chart input can be text, bytes, a `File` or `Blob`, or an already-parsed object. A Timeline can be passed directly by trusted hosts.
+- Raw chart input can be text, bytes, a `File` or `Blob`, or an already-parsed object. The reader accepts format 0 float notes, legacy files without a format field and format 2 `binaryNotes`. A Timeline can be passed directly by trusted hosts.
+- Writing `.srtb` is a chart package operation separate from the viewer: it takes a Timeline and emits modern-schema format 2.
 - Audio is always explicit and separate from the chart. The `.srtb` references a clip by name; the host supplies the actual audio.
 - URL loading uses ordinary browser fetches and therefore follows CORS. Passing a `File` or `Blob` lets a host fetch data itself and avoids cross-origin surprises.
 - Zip or game-backup loading is a convenience layer for later. It should feed the same chart and audio inputs rather than creating a second loading path inside the viewer.
@@ -221,7 +235,7 @@ viewer.destroy();
 
 ## Testing
 
-- **Chart package:** unit tests for wrapper parsing, timing conversion, BPM and signature changes, note parsing, difficulty preservation and later round trips. Committed fixtures are synthetic, original or permissively licensed; local SpinShare downloads are used privately for extra compatibility validation.
+- **Chart package:** unit tests for wrapper parsing, timing conversion, BPM and signature changes, note parsing, pairing, format 0 and format 2 reading, difficulty slot and active-flag preservation, writing format 2, and round trips. Fixture and tarball tests confirm the `.srtb` output and package exports. Committed fixtures are synthetic, original or permissively licensed; local SpinShare downloads are used privately for extra compatibility validation.
 - **Renderer and playback:** deterministic snapshots at fixed times and difficulties, plus unit tests for transport state, seeking and time mapping.
 - **Browser flows:** load from URLs, load from files, seek and scrub, switch difficulty mid-playback, change speed, adjust volume, keyboard controls and custom element registration.
 - **Packaging:** install packed tarballs into fresh plain and Vite projects before release rather than relying only on workspace links.
