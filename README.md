@@ -10,8 +10,9 @@ SpinXD Viewer plays a chart alongside its song and renders a game-style view of 
 ## Planned features
 
 - Load a `.srtb` chart and its audio from files, blobs or URLs.
-- Render a 3D gameplay-style view close to the game's default look, with a clean-room backdrop.
-- Audio-synced playback with play, pause, seek, playback speed and difficulty switching.
+- Preview every difficulty present in the chart and switch between them at any time, including mid-playback, without losing your place.
+- Render a readable 3D gameplay-style view close to the game's default look, with a simple original backdrop.
+- Audio-synced playback with built-in player controls: play and pause, restart, timeline scrubber, speed, volume, mute and keyboard shortcuts.
 - Sensible built-in controls, plus a JavaScript API for hosts that want to use their own UI.
 - A `<spinxd-viewer>` custom element for plain HTML pages.
 - A standalone viewer site and demo, with an iframe embed page later.
@@ -24,10 +25,12 @@ SpinXD Viewer plays a chart alongside its song and renders a game-style view of 
 - Chart creation, editing or export.
 - Chart quality checks or linting.
 - Replays or leaderboards.
-- Modcharts, unlockable skins and per-song stage recreations in the MVP.
+- Customisable highways, wheels or note styles, unlockable skins and per-song stage recreations in the MVP.
+- A-B looping, waveform scrubbing, fullscreen, camera modes and hitsounds in the MVP.
+- Modcharts such as Chroma or dynamic track speed in the MVP.
 - Bundling game art, fonts, music, logos or other game assets.
 
-See [docs/scope.md](docs/scope.md) for the MVP boundary and later ideas.
+See [docs/scope.md](docs/scope.md) for the MVP boundary, acceptance criteria and later ideas.
 
 ## Intended usage
 
@@ -45,7 +48,7 @@ The package and element names below are working names and are not final.
 ></spinxd-viewer>
 ```
 
-Importing the element entry registers `<spinxd-viewer>`. It fetches the files, parses the chart, renders the preview and shows basic controls.
+Importing the element entry registers `<spinxd-viewer>`. It fetches the files, parses the chart, renders the preview and shows the built-in player controls, including a selector for every difficulty in the chart.
 
 ### From JavaScript
 
@@ -61,6 +64,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
 
 viewer.play();
 viewer.seek(42.5);
+viewer.setPlaybackRate(0.75);
 viewer.setDifficulty("hard");
 viewer.destroy();
 ```
@@ -69,15 +73,20 @@ The audio is always passed explicitly: a `.srtb` references its audio clip by na
 
 ## How it fits in
 
-- **Standalone site:** the public previewer and demo for the project.
+- **Standalone site:** the public previewer and demo for the project, using original or CC0 demo assets.
 - **Community sites and editors:** embed the viewer package and pass a chart plus audio. Sites such as SpinShare-style song libraries are a primary use case.
 - **SpinXD Generator:** a separate project that will consume the chart and viewer packages for in-app previews. SpinXD Viewer never depends on Generator.
+
+## Technical approach
+
+The planned stack is a TypeScript workspace built with npm, Vite, Three.js and the Web Audio API. It will ship one installable viewer package, with a separate pure TypeScript chart package for SRTB and timeline handling. The standalone site will be a static Vite app with no backend. See [docs/architecture.md](docs/architecture.md) and [docs/plan.md](docs/plan.md).
 
 ## Documentation
 
 - [Decisions](docs/decisions.md) - agreed choices and open questions.
 - [Architecture](docs/architecture.md) - packages, timeline boundary, playback and embedding API.
-- [Scope](docs/scope.md) - MVP, non-goals, later ideas and acceptance criteria.
+- [Scope](docs/scope.md) - MVP, acceptance criteria, non-goals and later ideas.
+- [Plan](docs/plan.md) - locked stack, chunked delivery plan, gates and backlog.
 
 ## Licence
 

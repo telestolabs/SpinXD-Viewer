@@ -1,94 +1,128 @@
 # Scope
 
-This file defines what the first usable version of SpinXD Viewer must do, what it deliberately leaves out and how we will know the MVP is done. See [decisions.md](decisions.md) for the reasoning behind these choices.
+This file defines what the first usable version of SpinXD Viewer must do, what it deliberately leaves out and how we will know the MVP is done. See [decisions.md](decisions.md) for the reasoning and [plan.md](plan.md) for the chunked delivery plan.
 
 ## MVP
 
-The first usable release is an embeddable preview that plays a chart in sync with its audio and looks close to the default game's gameplay layer.
+The first usable release is an embeddable preview player. It plays a chart in sync with its audio and shows a readable, default-game-style 3D view of the mapping. It is for seeing the general shape and timing of a chart, not for playing it or recreating the game pixel for pixel.
 
 ### Loading and input
 
-- Accept raw `.srtb` data as text, bytes, a `File` or `Blob`, both through the JavaScript API and the custom element.
+- Accept raw `.srtb` data as text, bytes, a `File` or `Blob`, through both the JavaScript API and the custom element.
 - Accept audio as a `File`, `Blob`, `ArrayBuffer` or URL.
 - Load chart and audio from URLs through declarative attributes on `<spinxd-viewer>`.
 - Accept a pre-parsed Timeline from hosts such as editors.
-- List the difficulties available in a chart and switch between them.
-- Report clear errors for unreadable charts, missing audio or unsupported data.
+- Report clear errors for unreadable charts, missing audio, unsupported browsers and malformed timelines.
+
+### Difficulties
+
+- Preserve and expose every difficulty entry present in the chart, not just a fixed Easy to XD list.
+- Show standard labels and ratings where known, including RemiXD. Unknown or custom difficulty kinds still appear with a fallback label if their notes can be read.
+- List only the difficulties present in the loaded chart, hiding the selector when there is only one.
+- Allow switching between any available difficulties at any time, including mid-playback, without reloading the chart.
+- Keep the current playback time when switching and immediately replace the visible notes, timing and difficulty information.
+- Treat charts where different difficulties use different audio clips as an edge case for later. The MVP assumes the supplied audio covers the selected difficulties.
 
 ### Rendering
 
-- A 3D perspective highway and wheel that read as Spin Rhythm XD at a glance, matching the default game layout and gameplay layer as closely as practical.
+- A 3D perspective highway and wheel that read as the default Spin Rhythm XD gameplay layer at a glance: accurate layout, lanes, colours, note shapes and movement.
 - All default note types rendered and timed correctly: matched notes, tap notes, holds and hold points, spins, scratches, beat notes and beat releases.
-- Correct spacing and motion through BPM changes and time signature changes.
-- Holds, trails and beat bars drawn so their duration and path are readable.
-- Clean-room original visuals and a simple, lightweight animated backdrop.
+- Correct note spacing and motion through BPM changes and time signature changes.
+- Holds, trails, spin zones, scratches and beat bars drawn so their path and duration are readable.
+- A simple, lightweight original animated backdrop. No per-song stages, menus or unlockable backgrounds.
+- Clean-room original visuals with simple materials and glow. Exact particles, shaders and post-processing are not required.
 - Responsive canvas sizing and sensible rendering quality on ordinary desktop and mobile browsers.
+- A clear error instead of a broken canvas when WebGL is unavailable.
 
-### Playback and controls
+### Playback and player controls
 
 - Audio-synced playback using the audio clock as the source of truth.
-- Play, pause, seek and scrub, playback speed, a time display and difficulty switching.
-- Built-in controls enabled by default, with touch-friendly targets and keyboard shortcuts for the main actions.
-- The ability to hide built-in controls and drive playback through the JavaScript API.
+- Play and pause, plus restart back to the beginning.
+- A timeline scrubber with current time and total duration, supporting click and drag seeking. Seeking while paused stays paused; seeking while playing continues from the new position.
+- Playback speed selection.
+- Volume and mute controls.
+- Difficulty selector covering every difficulty in the chart.
+- Basic keyboard shortcuts, such as Space for play or pause and arrow keys for seeking.
+- Clear loading, error and ended states, with replay or seeking available after the chart ends.
+- Built-in controls enabled by default, with touch-friendly targets.
+- The ability to hide built-in controls with `controls: false` and drive playback through the JavaScript API, which covers the same capabilities.
 - Host-driven time updates so an editor can keep the preview in step with its own transport.
-- Clean pause, destroy and reload behaviour, with no leaked audio, animation loops or GPU resources.
+- Clean pause, destroy, reload and difficulty-switch behaviour, with no leaked audio, animation loops, GPU resources or stale visual state.
 
 ### Embedding
 
 - One installable viewer package that brings its own rendering dependency and styles.
 - A framework-agnostic JavaScript API and a `<spinxd-viewer>` custom element with a separate registration entry.
-- A standalone demo/site that can open local chart and audio files, keep them on device and play a preview without uploading anything.
+- A standalone demo/site that opens local chart and audio files, keeps them on device and plays a preview without uploading anything.
 - ESM builds for bundlers and a browser-ready ESM build usable from a CDN.
 - Package documentation with a plain HTML example and a JavaScript example.
+
+### Content and fixtures
+
+- No game soundtrack, official chart data, game art, fonts, logos or other proprietary assets in the repository, packages or public demo.
+- No third-party SpinShare charts, audio or art in the public repository or demo unless there is explicit permission to redistribute them.
+- Charts downloaded through SpinShare may be used locally for compatibility testing only.
+- Committed test fixtures are synthetic, original or clearly licensed, and cover default note types, timing changes, multiple difficulties and a nonstandard or RemiXD-style entry.
+- The public demo uses original or CC0 audio, chart and art, with source, author and licence recorded in the repository.
+
+### Support targets
+
+- Primary tooling: Node 24 LTS and npm workspaces, with a committed `package-lock.json`.
+- Primary viewer runtime: current evergreen desktop and mobile browsers.
+- Published packages are standard npm-registry ESM packages, so other package managers can install them without special builds.
+- Importing the viewer package on a server must not touch the DOM; rendering starts only in the browser.
+- The chart package stays runtime-neutral and avoids Node built-in APIs.
 
 ## MVP acceptance criteria
 
 The MVP is done when all of these are true:
 
-1. A page with no framework and no build step can import the element entry, pass chart and audio URLs, and get a working preview with controls.
-2. A host application can install one package, pass a `.srtb` `File`/`Blob` and an audio `File`/`Blob`, and play, pause, seek and switch difficulty through the API.
+1. A page with no framework and no build step can import the element entry, pass chart and audio URLs, and get a working preview with built-in controls.
+2. A host application can install one package, pass a `.srtb` `File`/`Blob` and an audio `File`/`Blob`, and play, pause, restart, seek, change speed, adjust volume and switch difficulty through the API.
 3. A host can pass a Timeline directly and update it without re-encoding an `.srtb` file.
-4. A chart with BPM and signature changes stays in sync with its audio across playback, seeking and speed changes.
-5. Every default note type renders correctly, and dense sections, holds and long beat bars remain readable.
-6. The standalone demo can open local files entirely in the browser and matches the embedded viewer's behaviour.
-7. Destroying the viewer releases audio and rendering resources, and reloading or switching difficulty does not leave stale visual state.
-8. No game art, fonts, audio, logos or other proprietary assets ship with the repository or packages.
+4. A chart with BPM and signature changes stays in sync with its audio across playback, seeking, speed changes and difficulty switching.
+5. Every default note type renders correctly, and dense sections, holds and long beat bars remain readable in the default-style view.
+6. A chart with multiple difficulties, including a nonstandard or RemiXD-style entry, lists every entry in the selector; switching mid-playback keeps the same playback time, updates the notes, timing and rating, and leaves no stale notes.
+7. The built-in controls cover play and pause, restart, the timeline scrubber, speed, volume and mute, difficulty selection and keyboard shortcuts, and the API exposes the same capabilities.
+8. The standalone demo opens local files entirely in the browser, matches the embedded viewer's behaviour, and its demo assets are original or CC0 with provenance recorded.
+9. Destroying the viewer or reloading a chart releases audio and rendering resources, with no leaked loops or stale visual state.
+10. No game art, fonts, audio, logos, chart data or other proprietary assets ship with the repository, packages or public demo.
 
 ## Explicit non-goals for the MVP
 
 - Gameplay, input handling, scoring, hit judgement or combo systems.
 - Chart creation, editing, exporting or validation beyond structural parsing.
+- The SRTB writer on the viewer critical path. It is added when Generator needs it, or pulled forward separately.
 - Charting quality advice, playability warnings or standards enforcement.
+- Customisable highways, wheel, notes, skins, unlockable themes or per-song stage recreations.
 - Modcharts such as Chroma or dynamic track speed.
+- A-B or section looping, a waveform seek bar, fullscreen, camera modes and hitsounds.
 - Replay files, leaderboards, accounts or online uploads.
-- Unlockable skins, highway or note editors, and per-song stage or menu recreations.
 - Desktop application wrappers such as Electron or Tauri.
-- Server-side rendering of the WebGL view. The viewer mounts in the browser.
+- Native mobile or React Native renderers.
+- Server-side rendering of the WebGL view. Only safe package import on the server is supported.
 
 ## Later ideas
 
 These are possible follow-ups, not commitments. Each should be picked up only when it supports the core embedding use case.
 
+- SRTB writer and round-trip tests, pulled forward for Generator.
 - iframe embed route on the standalone site.
 - Zip and game-backup loading as a convenience input.
-- Theme and skin support for highway, wheel and note styles.
+- Customisable highway, wheel and note styles, skins and unlockable themes.
 - Modchart support, either built in or as an extension package.
+- Player extras: A-B or section looping, waveform seek bar, fullscreen, camera modes and hitsounds.
 - Richer backdrop reactions to the song.
 - Hosted chart links, such as opening a chart directly from a community library URL.
 - Camera presets or a free camera for inspecting patterns.
 - Thin wrappers for popular frameworks if the custom element proves awkward for them.
 - Multiple audio clips and clip transitions.
+- Wider support checks: package-manager smoke tests for pnpm, Yarn and Bun, chart package tests under Bun and Deno, SSR framework smoke tests, and real Safari or mobile device checks.
 
-## Suggested delivery order
+## Delivery order
 
-1. **Scaffold:** workspace, packages, linting, tests and docs.
-2. **Chart package:** Timeline model, lenient SRTB reading and structural validation against real fixtures; writing when Generator needs it.
-3. **Viewer engine:** transport, time mapping and a Three.js scene rendering all note types from a Timeline.
-4. **Public API and controls:** `createViewer`, built-in controls and events, with host-driven time mode.
-5. **Standalone demo:** local file and URL loading, used as the main manual test bed.
-6. **Custom element:** declare element entry, URL attributes and property forwarding.
-7. **First release:** browser build, package docs and a tagged version once acceptance criteria pass.
+The [delivery plan](plan.md) breaks the MVP into fourteen small chunks with finish lines, gates, a per-chunk definition of done and a status table. This document defines the boundary; the plan defines how we get there.
 
 ## Open questions
 
-Exact package names, API signatures, Timeline fields, supported legacy chart cases, control layout and hosting are tracked in [decisions.md](decisions.md). None of them change the MVP boundary above.
+Package names, API signatures, Timeline fields, supported legacy chart cases, default difficulty, control layout, demo asset choice, hosting and other unsettled details are tracked in [decisions.md](decisions.md). None of them change the MVP boundary above.

@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the planned structure of SpinXD Viewer. It is deliberately split into a small format layer, a viewer package and a site. Names and API signatures are still open; see [decisions.md](decisions.md).
+This document describes the planned structure of SpinXD Viewer. It is split into a small format layer, a viewer package and a site. Names and API signatures are still open; see [decisions.md](decisions.md) and [plan.md](plan.md).
 
 ## Goals
 
@@ -10,23 +10,54 @@ This document describes the planned structure of SpinXD Viewer. It is deliberate
 - Let editor-style hosts preview unsaved charts by handing over a timeline instead of a file.
 - Stay usable on ordinary websites without a framework, a build step or a separate Three.js setup.
 
-## Package layout
+## Workspace and tooling
 
-The repository is planned as a small workspace with two publishable packages and one site app. Working names are shown in brackets.
+The repository is an npm workspace with two publishable packages and one site app. It uses a single root `package.json`, a single `package-lock.json` and standard npm scripts.
 
 | Part | Working name | Responsibility | Published |
 | --- | --- | --- | --- |
-| Chart package | `chart` | SRTB read, write and structural validation; normalised Timeline model and versioning. Browser and Node compatible, with no DOM or rendering dependencies. | Yes, optional for consumers |
+| Chart package | `chart` | SRTB read, write and structural validation; normalised Timeline model and versioning. Runs in browsers and Node with no DOM or rendering dependencies. | Yes, optional for consumers |
 | Viewer package | `spinxd-viewer` | Playback transport, Three.js renderer, built-in controls, JavaScript API and the `<spinxd-viewer>` custom element. Depends on the chart package. | Yes, primary package |
 | Site app | `site` | Standalone viewer, demo and later the iframe embed route. Uses both packages. | No, deployed as a static site |
+
+Planned repository layout:
+
+```text
+.
+├─ packages/
+│  ├─ chart/
+│  └─ viewer/
+├─ apps/
+│  └─ site/
+├─ examples/          # plain HTML and other embedding examples
+├─ docs/
+├─ package.json       # private root, workspaces and shared scripts
+├─ package-lock.json
+└─ tsconfig.base.json
+```
+
+Tooling choices:
+
+- **Node 24 LTS and npm** for development, scripts and CI. npm workspaces link local packages automatically when an ordinary semver range matches the workspace version. There is no `workspace:` protocol and no second lockfile.
+- **Strict TypeScript** with ESM-only output, standard `exports` maps and generated declarations. No CommonJS build for the MVP.
+- **Vite** for the site, package builds and the development harness. **Vitest** shares the Vite transform pipeline for fast unit tests in Node.
+- **Playwright** drives real Chromium, Firefox and WebKit for rendering, audio, controls, custom element and embedding checks.
+- **ESLint and Prettier** for static checks and formatting.
+- **GitHub Actions** runs install from the lockfile, typecheck, lint, unit tests, browser tests and build. Deployment and publishing jobs are added with the site and release chunks.
+- **Changesets** is introduced when packaging starts to version, changelog and publish the two packages together.
+- **Three.js** is the viewer's main runtime dependency and stays behind the renderer boundary.
+
+Internal dependencies use ordinary version ranges. During development npm links the matching local package; when published, the same range tells consumers which chart package version works with that viewer version.
+
+## Package responsibilities
 
 ### Chart package
 
 - Converts raw `.srtb` data into the normalised Timeline model.
-- Serialises timelines back to valid SRTB data for Generator and other tools.
+- Serialises timelines back to valid SRTB data for Generator and other tools. The writer lands after the viewer MVP unless pulled forward for Generator.
 - Reports structural problems clearly, but does not reject charts for style or playability reasons.
 - Preserves unknown or unsupported data where practical so read-write round trips do not silently lose information.
-- Contains no Three.js, DOM, audio or rendering code.
+- Contains no Three.js, DOM, audio, rendering or Node built-in APIs. Inputs are plain strings, byte arrays or objects, which keeps it runtime-neutral.
 
 ### Viewer package
 
@@ -34,13 +65,17 @@ The repository is planned as a small workspace with two publishable packages and
 - Entry points:
   - Root entry: JavaScript API, types and any helpers a host needs.
   - Element entry: importing it registers `<spinxd-viewer>`. Registration is not a side effect of the root entry, so hosts that only want the API are unaffected.
-- Bundles its own styles and rendering code. A host should not need a separate CSS file or Three.js installation.
-- Has no knowledge of Generator or any particular host site.
+- Built-in controls and the custom element use vanilla DOM, Shadow DOM and CSS custom properties. CSS variables are internal in the MVP, not a public theming contract.
+- Ships its own styles and rendering code. A host should not need a separate CSS file or Three.js installation.
+- Does not depend on a UI framework and has no knowledge of Generator or any particular host site.
+- Never touches the DOM at module load time, so server-side rendering can import it safely and mount it only in the browser.
 
 ### Site app
 
 - Provides the standalone previewer experience: open local files, load from URLs and play.
+- Uses original or CC0 demo content with provenance recorded in the repository.
 - Doubles as the manual test bed and public demo.
+- Is a static Vite and TypeScript app with no backend and no uploads.
 - Later serves a thin iframe embed route over the same viewer package.
 
 ## Data flow
@@ -66,38 +101,45 @@ The repository is planned as a small workspace with two publishable packages and
 
 ## Timeline contract
 
-The Timeline is the stable internal boundary between formats, playback and rendering. Exact fields will be defined in code and a schema document, but it must cover:
+The Timeline is the stable boundary between formats, playback and rendering. Exact fields will be defined in code and a schema document, but it must cover:
 
-- Format version, so hosts and stored timelines can be checked against what the viewer understands.
-- Track metadata: title, artist, charter, difficulty ratings and other display information.
+- A format version, so hosts and stored timelines can be checked against what the viewer understands.
+- Track metadata: title, artist, charter and other display information.
 - Audio clip references, without embedding audio data in the timeline.
 - Timing data: BPM changes, time signatures and cue points, with notes resolved to absolute time in seconds.
-- Difficulties with their note events.
+- An ordered list of every difficulty entry present in the source chart. Each entry has a stable identifier, kind, display label, rating, its own timing data, its own notes and its clip references.
+- Standard difficulty labels for Easy, Normal, Hard, Expert, XD and RemiXD where present. Unknown or custom kinds still get a fallback label when their notes can be read.
 - Note events covering every default note type: matched notes, tap notes, holds and hold points, spins, scratches, beat notes and beat releases.
 - Lane, colour and duration information where the note type needs it.
+
+The Timeline is self-contained per difficulty. Switching difficulty does not reparse the source file; it selects another difficulty entry and resets derived visual state at the current time.
 
 The renderer must never branch on raw SRTB fields. If a chart cannot be represented cleanly in the Timeline, the right fix is usually in the chart package, not in the renderer or the public API.
 
 ## Playback and timing
 
 - **Audio clock first.** During playback, the audio clock is the source of truth. Animation frames interpolate between clock updates only for smooth rendering; they never accumulate their own time.
-- **Transport separate from renderer.** The transport exposes play, pause, seek and playback rate. Rendering receives a time and derives all note positions from it, so scrubbing and pausing are deterministic.
+- **Transport separate from renderer.** The transport exposes play, pause, seek, restart, playback rate and volume. Rendering receives a time and derives all note positions from it, so scrubbing and pausing are deterministic.
 - **Two modes.** In normal embeds the viewer owns the audio and transport through the built-in controls. In host-driven mode the viewer renders at a time supplied by the host, which lets an editor drive the preview alongside its own playback engine.
+- **Seeking.** A seek updates the audio position and render time together. Seeking while paused stays paused; seeking while playing resumes from the new position. Dragging a scrubber gives the same result as setting the time directly.
+- **Rate changes.** Playback speed affects transport timing without changing chart data. Pitched or pitch-preserved playback is an implementation detail to settle in the transport chunk.
+- **Difficulty switching.** Switching keeps the current time, selects the new difficulty entry and clears derived per-note visual state so no stale notes remain.
 - **Autoplay rules.** Browsers block audio until a user gesture. Built-in controls naturally satisfy this; hosts calling `play()` programmatically must account for it.
-- **Rate changes.** Playback speed affects transport timing without changing chart data. Pitch behaviour will follow the underlying Web Audio approach chosen in implementation.
+- **End state.** Reaching the end stops playback in a clear finished state, with restart or seeking available.
 
 ## Rendering
 
-- **Scene.** Three.js renders the perspective highway, wheel, notes, hold trails and beat bars. Geometry and shaders aim to match the default game's gameplay layer in an original, clean-room way.
+- **Scene.** Three.js renders the perspective highway, wheel, notes, hold trails and beat bars. The target is a readable default-game-style gameplay layer, not a pixel-matched recreation of effects or stages.
 - **Instancing and pooling.** Notes and trails are reused and drawn efficiently so dense charts and repeated seeks do not allocate wildly or stutter.
 - **Deterministic rendering.** Given the same Timeline, difficulty, viewport and time, the scene should look the same whether reached by playback or by a seek. This makes scrubbing, screenshots and tests reliable.
 - **Backdrop.** A lightweight original animated background sits behind the highway. Per-song stages, unlockable styles and advanced reactive scenes are outside the MVP.
-- **Themes later.** Colours, note materials and highway geometry should eventually be theme inputs rather than hard-coded branches, so future skins do not touch timing or parsing.
+- **Themes later.** Colours, note materials and highway geometry should eventually be theme inputs rather than hard-coded branches, so future customisation does not touch timing or parsing. No public theming API is promised in the MVP.
 - **Frame loop.** Only one animation loop runs while visible and playing. It pauses when the player is offscreen or the document is hidden.
+- **No WebGL fallback in the MVP.** Browsers without WebGL receive a clear error instead of a broken canvas.
 
 ## Public API shape
 
-The following sketches show intent, not final names.
+The sketches below show intent, not final names.
 
 ### JavaScript API
 
@@ -113,17 +155,22 @@ const viewer = createViewer(container, {
 
 viewer.play();
 viewer.pause();
-viewer.seek(42.5);          // seconds
+viewer.restart();
+viewer.seek(42.5);          // seconds, resumes if playing
 viewer.setTime(42.5);       // set current time without starting playback
 viewer.setPlaybackRate(0.75);
+viewer.setVolume(0.8);
+viewer.setMuted(true);
+viewer.getDifficulties();   // every difficulty entry in the chart
 viewer.setDifficulty("hard");
 viewer.destroy();
 ```
 
-- `createViewer` returns a controller immediately or a promise resolving to one; loading state is exposed through events or a ready promise.
-- Events cover readiness, time updates, play/pause, ending, difficulty changes and errors.
+- `createViewer` returns a controller. Whether creation is synchronous with a ready promise or asynchronous is decided in the API chunk.
+- Events cover readiness, time updates, play and pause, ending, difficulty changes and errors.
 - `controls: false` hides the overlay for hosts using their own UI.
 - Host-driven mode exposes a way to push time updates and disable internal audio transport.
+- The API supports everything the built-in controls do, so hosts are never forced to use our overlay.
 
 ### Custom element
 
@@ -139,8 +186,8 @@ viewer.destroy();
 
 - Importing the element entry registers the tag. A programmatic registration helper can allow a different tag name if needed.
 - URL attributes cover the simple case. For `File`, `Blob`, `ArrayBuffer` or Timeline input, hosts set properties on the element.
-- The element forwards to the same controller as the JavaScript API. It does not have its own renderer or timing code.
-- Built-in controls include play/pause, a scrubber, time display, playback speed and difficulty selection when more than one difficulty exists.
+- The element forwards to the same controller as the JavaScript API. It has no renderer or timing code of its own.
+- Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, and a difficulty selector listing every difficulty in the chart when there is more than one.
 
 ### Iframe page
 
@@ -148,23 +195,34 @@ viewer.destroy();
 - Reads chart and audio URLs from its query string and mounts the same viewer with built-in controls.
 - Useful for hosts that cannot add JavaScript, but not required for the SpinShare-style integration path.
 
-## Inputs and loading
+## Inputs, content and loading
 
 - Raw chart input can be text, bytes, a `File` or `Blob`, or an already-parsed object. A Timeline can be passed directly by trusted hosts.
 - Audio is always explicit and separate from the chart. The `.srtb` references a clip by name; the host supplies the actual audio.
 - URL loading uses ordinary browser fetches and therefore follows CORS. Passing a `File` or `Blob` lets a host fetch data itself and avoids cross-origin surprises.
-- Zip or game-backup loading is a convenience layer to be decided later. It should feed the same chart and audio inputs rather than creating a second loading path inside the viewer.
+- Zip or game-backup loading is a convenience layer for later. It should feed the same chart and audio inputs rather than creating a second loading path inside the viewer.
+- Public repository fixtures and demo assets are synthetic, original or permissively licensed only. Downloaded SpinShare charts are used locally for compatibility checks and are not committed.
+- The public demo uses original or CC0 audio, chart and art with recorded provenance. Game soundtracks, official chart data, game art and third-party community charts are not redistributed without explicit permission.
+
+## Runtime and consumer targets
+
+- **Primary:** Node 24 LTS and npm for development, current evergreen browsers for the viewer, and a runtime-neutral chart package.
+- **Server-side rendering:** importing the package on a server must not touch the DOM. Frameworks call `createViewer` or register the element only in the browser.
+- **Other package managers:** packages are ordinary npm-registry ESM packages with declared dependencies and no install scripts. pnpm, Yarn and Bun consumers should work without special builds; smoke tests are added later when needed.
+- **Other runtimes:** the chart package avoids Node built-ins and accepts plain strings or byte arrays, so Bun and Deno can run it without extra builds. The viewer needs a browser environment with DOM, WebGL and Web Audio.
+- **Desktop shells:** Tauri and Electron provide a webview and use the normal browser build. Native mobile and React Native are outside this package's scope.
 
 ## Errors and robustness
 
 - Untrusted chart and audio data are handled as data only. No chart field is evaluated as code or injected as HTML.
-- Malformed charts fail with a clear error event or rejection instead of leaving a blank canvas.
+- Malformed charts fail with a clear error event or rejected load instead of leaving a blank canvas.
 - Unknown note types or fields should not crash the player; the parser decides whether to skip, preserve or report them.
 - Charts are validated for structure only. The viewer does not warn about awkward patterns, density or charting standards.
 
 ## Testing
 
-- **Chart package:** unit tests for timing conversion, BPM and signature changes, note parsing and round trips, using real chart fixtures with permission to include them.
-- **Renderer and playback:** deterministic snapshots at fixed times and difficulties, plus unit tests for transport and time mapping.
-- **Browser flows:** load from URLs, load from files, seek, switch difficulty, change speed and custom element registration.
-- **Visual accuracy:** compare captured frames against reference captures of the default game look and adjust geometry, spacing and timing.
+- **Chart package:** unit tests for wrapper parsing, timing conversion, BPM and signature changes, note parsing, difficulty preservation and later round trips. Committed fixtures are synthetic, original or permissively licensed; local SpinShare downloads are used privately for extra compatibility validation.
+- **Renderer and playback:** deterministic snapshots at fixed times and difficulties, plus unit tests for transport state, seeking and time mapping.
+- **Browser flows:** load from URLs, load from files, seek and scrub, switch difficulty mid-playback, change speed, adjust volume, keyboard controls and custom element registration.
+- **Packaging:** install packed tarballs into fresh plain and Vite projects before release rather than relying only on workspace links.
+- **Visual readability:** compare captured frames against reference captures of the default game look and adjust geometry, spacing and timing. Reference captures are not committed to the repository.

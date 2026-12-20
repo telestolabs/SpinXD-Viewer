@@ -1,22 +1,30 @@
 # Decisions
 
-This file records choices that shape SpinXD Viewer and keeps open questions visible. The architecture and scope docs follow from these decisions.
+This file records choices that shape SpinXD Viewer and keeps open questions visible. The architecture, scope and delivery plan follow from these decisions.
 
 ## Settled
 
 | ID | Topic | Decision |
 | --- | --- | --- |
-| D1 | Product | A preview-only 3D chart viewer: audio-synced playback, difficulty switching, seeking, playback speed and embedding. It is not a game clone or an editor. |
+| D1 | Product | A preview-only 3D chart viewer for the MVP: audio-synced playback, every difficulty selectable mid-playback, transport controls and embedding. It is not a game clone, editor or customisation tool. |
 | D2 | Platform | Web-native TypeScript in the browser, using Three.js for rendering and Web Audio for playback timing. Not a Unity WebGL build. |
 | D3 | Repository boundary | This repository owns the viewer, the chart/timeline package and the standalone site. SpinXD Generator consumes these packages; nothing here imports or depends on Generator. |
 | D4 | Public developer experience | One installable viewer package. The primary input is a raw `.srtb` file plus audio. Built-in controls are on by default. The internal chart/timeline package is transparent to embedders. |
 | D5 | Public surfaces | A JavaScript API first, with a thin `<spinxd-viewer>` custom element over the same engine. The standalone site and demo come alongside. An iframe embed page is a thin route on the site and comes later. |
-| D6 | Visual target | Match the default game's gameplay layer as closely as is practical: perspective highway, wheel, note shapes, colours, holds, spins, scratches and beat bars. The backdrop is a simple original animated scene. Skins and unlockable styles are later. |
-| D7 | Assets and fidelity | Clean-room visuals and original assets only. No ripped game art, fonts, logos, audio or UI. The parser and renderer rely on public format knowledge, real chart files and visual reference captures, not game code or asset extraction. |
-| D8 | Timeline boundary | The renderer consumes only a normalised, versioned timeline model. Raw SRTB quirks stop at the parser. Tools that hold an unsaved timeline can pass it directly. |
+| D6 | Visual target | The MVP is a readable, default-game-style gameplay view: accurate timing, lanes, colours, note types, holds, beat bars, spins and scratches. Glow, particles and materials are simple rather than pixel-matched. The backdrop is a simple original animated scene; stages, menus and unlockable styles are later. |
+| D7 | Visual assets | Clean-room visuals and original assets only. No ripped game art, fonts, logos, audio or UI. The parser and renderer rely on public format knowledge, privately held chart files and visual reference captures, not game code or asset extraction. |
+| D8 | Timeline boundary | The renderer consumes only a normalised, versioned Timeline model. The Timeline keeps every difficulty entry present in the chart, each with its own label, rating, timing, notes and clip references. Raw SRTB quirks stop at the parser. |
 | D9 | Validation split | The parser is lenient and only reports structural or format problems. Charting quality checks, linting and playability opinions are out of scope. |
 | D10 | Playback model | The audio clock is authoritative during playback. Transport is separate from rendering, and hosts can either let the viewer own playback or drive the current time themselves. |
 | D11 | Licence | AGPL-3.0 for now, matching SpinXD Generator. Revisit before the first public package release and before accepting outside contributions. |
+| D12 | Tooling and package manager | Node 24 LTS and npm workspaces with a single `package-lock.json`, npm scripts and npm in CI. npm is the default package manager; pnpm and the `workspace:` protocol are not used for development. Vite, Vitest, Playwright, ESLint, Prettier and GitHub Actions are the base toolchain. Changesets is added when packaging starts. |
+| D13 | Language and module format | Strict TypeScript and ESM-only packages with standard `exports` maps and generated type declarations. No CommonJS build for the MVP. |
+| D14 | Package runtime boundaries | The chart package is pure TypeScript with zero runtime dependencies and no DOM, Node built-in, audio or rendering APIs. The viewer depends on the chart package and Three.js and runs in the browser, with Three.js kept behind an internal renderer boundary. Published code is safe to import server-side; DOM work starts only in the browser. |
+| D15 | Controls UI implementation | No UI framework in the core. Built-in controls and the custom element use vanilla DOM, Shadow DOM and CSS custom properties. CSS variables are internal implementation, not a public theming API in the MVP. |
+| D16 | MVP player controls | Play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, difficulty selector, keyboard shortcuts, touch-friendly targets, and loading, error and ended states. Built-in controls are on by default and disabled with `controls: false`. The API exposes the same capabilities plus host-driven time. Section looping, a waveform, fullscreen, camera modes and hitsounds are later. |
+| D17 | Fixtures and demo content | Committed fixtures and public demo assets must be synthetic, original or permissively licensed. The public demo uses original or CC0 audio, chart and art, with provenance recorded. No game soundtrack, official chart data, game art, or third-party SpinShare charts and audio unless there is explicit permission to redistribute them. Charts downloaded through SpinShare may be used locally for compatibility testing only. |
+| D18 | Runtime and consumer support tiers | Primary target: Node 24 LTS and npm for tooling, modern evergreen browsers for the viewer, and a runtime-neutral chart package. Published packages are standard npm-registry ESM packages. Consumer smoke tests for pnpm, Yarn and Bun, chart tests under Bun and Deno, and real Safari or mobile checks are added on demand after the MVP. Tauri and Electron work through their webview; native mobile is out of scope. |
+| D19 | Delivery plan | The MVP is split into fourteen chunks in [plan.md](plan.md), with gates, a per-chunk definition of done and a post-MVP backlog. The plan is updated as chunks land, and new ideas go to the backlog by default. |
 
 ## Notes on key decisions
 
@@ -37,6 +45,32 @@ The intended basic integration is an import and two inputs:
 
 The chart package can still be installed separately by tools that want to parse, validate or write SRTB files, but it is not required to use the viewer.
 
+### npm as the default (D12, D13)
+
+npm is the package manager most contributors already have and ships with Node. Since it is only our development and publishing tool, pnpm's stricter dependency layout and `workspace:*` linking do not justify an extra tool. Local workspace packages use ordinary semver ranges that npm links while developing and publishes for consumers.
+
+npm is less strict than pnpm about undeclared transitive dependencies. Installing packed tarballs into fresh test projects before release catches missing dependency declarations, and CI always installs from the lockfile. Consumers remain free to install the published packages with npm, pnpm, Yarn or Bun.
+
+### Difficulties (D8, D16)
+
+Every difficulty entry present in a chart is preserved and selectable, not just the standard Easy to XD set. Standard kinds get their usual labels and ratings, including RemiXD where present. Unknown or custom difficulty kinds still appear with a fallback label instead of being dropped.
+
+The built-in selector lists only the difficulties in the loaded chart and is hidden when there is only one. Switching difficulty keeps the current playback position and swaps the active notes and timing. The MVP assumes the supplied audio covers the selected difficulties; charts whose difficulties use different audio clips are an edge case for later.
+
+### Visual bar and content policy (D6, D7, D17)
+
+The viewer exists to show the general shape and timing of a mapping, not to play or render the game. Timing, lanes, colours, note types and readability matter. Exact glow, particles, shaders and stage recreations do not. Chunk 9 is therefore a readable default-look pass, not an open-ended visual accuracy project.
+
+The game's soundtrack is licensed to Super Spin Digital for use in the game and is not ours to redistribute. The [Editor Guide](https://www.spinrhythmgame.com/editor-guide) notes that sharing copyrighted music and cover art cannot be facilitated, a [Steam discussion](https://steamcommunity.com/app/1058830/discussions/0/1696095260991436207/) explains that matching content to music needs sync and master licences, and the [OST Vol. 1 on Bandcamp](https://superspindigital.bandcamp.com/album/spin-rhythm-xd-ost-vol-1) is marked all rights reserved. Community charts can also carry their authors' work, so downloaded SpinShare content stays out of the public repository and demo unless permission is clear.
+
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en) is the cleanest option for a public demo because it allows copying, modification, distribution and performance without asking permission. Generic "royalty-free" music is not enough if its terms restrict redistribution or streaming. Provenance for any bundled demo asset goes in the repository, and no demo content has to be chosen until the site chunk.
+
+### Runtime support tiers (D18)
+
+The primary setup is deliberately the default one: Node 24 LTS, npm and current evergreen browsers. The chart package avoids Node built-ins and accepts strings or byte arrays, so it stays usable in other runtimes without extra builds. The viewer is browser code and never renders in Node.
+
+Support for additional package managers, runtimes and devices is expanded through small CI smoke jobs when there is demand, not by maintaining multiple lockfiles or special builds up front. Importing the viewer package on a server must not touch the DOM; registration and rendering start only in a browser.
+
 ### Licence (D11)
 
 Keeping AGPL-3.0 now is low risk: nothing is published and the project can be relicensed while the copyright holders are the only contributors. Two constraints apply if the project later moves to a permissive licence for the embeddable packages:
@@ -52,13 +86,17 @@ These do not block documentation or initial scaffolding, but should be settled b
 
 - Final package names, npm scope, custom element tag and site domain.
 - The full Timeline schema, versioning rules and how unknown or unsupported fields are represented.
-- Exact public API names, options, controller methods and events.
-- How much of older or unusual SRTB data the MVP parser and renderer support, including multiple audio clips and clip transitions.
+- Exact public API names, options, controller methods and events, including whether `createViewer` returns synchronously and how readiness is reported.
+- Default difficulty selection, exact built-in control layout and keyboard bindings.
+- Pitch behaviour when playback speed changes. The simplest option lets pitch follow the playback rate.
+- Details of older or unusual SRTB data, multiple audio clips and clip transitions in the MVP parser and renderer.
+- When the SRTB writer and round-trip tests are pulled forward for Generator.
 - Whether and when zip or game-backup loading becomes a first-class input.
 - Modchart support, such as Chroma and dynamic track speed, and whether it belongs in the viewer or a separate extension.
-- Default difficulty selection and the exact built-in control layout.
 - How much of the backdrop reacts to audio while staying cheap to render.
 - Standalone hosting, embed URL format and iframe options.
+- The exact demo track, chart and art, and when to choose them.
+- Minimum browser versions and performance targets on lower-end devices.
+- Which reference captures define the default look for chunk 9.
 - Contributor process if the licence is changed to a permissive one, such as a CLA or equivalent.
-- Minimum supported browsers and performance targets on lower-end devices.
-- Which reference captures and fixture charts define visual and timing accuracy.
+- When to add consumer and runtime smoke matrices for pnpm, Yarn, Bun, Deno, SSR frameworks and real Safari or mobile devices.
