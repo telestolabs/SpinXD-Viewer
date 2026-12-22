@@ -1,4 +1,4 @@
-import type { Timeline, TimelineBpmMarker, TimelineTimeSignatureMarker } from "./types";
+import type { Timeline, TimelineBpmMarker, TimelineTimeSignatureMarker } from "./types.js";
 
 const BEAT_EPSILON = 1e-9;
 

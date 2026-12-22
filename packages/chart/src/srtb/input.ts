@@ -1,4 +1,4 @@
-import { SrtbReadError } from "./errors";
+import { SrtbReadError } from "./errors.js";
 
 export type SrtbRecord = Record<string, unknown>;
 

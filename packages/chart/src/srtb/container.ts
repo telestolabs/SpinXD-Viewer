@@ -1,5 +1,5 @@
-import { SrtbReadError, type SrtbReadIssue } from "./errors";
-import { isSrtbRecord, type SrtbRecord } from "./input";
+import { SrtbReadError, type SrtbReadIssue } from "./errors.js";
+import { isSrtbRecord, type SrtbRecord } from "./input.js";
 
 export interface DecodedSrtbContainer {
   clipInfoCount: number;

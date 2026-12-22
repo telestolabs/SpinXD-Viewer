@@ -5,8 +5,8 @@ import type {
   TimelineNoteColor,
   TimelineNoteEnd,
   TimelineNoteKind,
-} from "./types";
-import { TIMELINE_SCHEMA_VERSION } from "./types";
+} from "./types.js";
+import { TIMELINE_SCHEMA_VERSION } from "./types.js";
 
 export interface TimelineValidationIssue {
   path: string;

@@ -15,7 +15,7 @@ import type {
   TimelineSpinLeftNote,
   TimelineSpinRightNote,
   TimelineTapNote,
-} from "../timeline/types";
+} from "../timeline/types.js";
 
 const CURVES: readonly TimelineHoldCurve[] = [
   "default",
