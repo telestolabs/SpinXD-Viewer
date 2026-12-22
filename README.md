@@ -101,6 +101,7 @@ npm run test:e2e
 ## Documentation
 
 - [Decisions](docs/decisions.md) - agreed choices and open questions.
+- [SRTB format](docs/srtb-format.md) - container, notes, timing, quirks and fixtures.
 - [Architecture](docs/architecture.md) - packages, timeline boundary, playback and embedding API.
 - [Scope](docs/scope.md) - MVP, acceptance criteria, non-goals and later ideas.
 - [Plan](docs/plan.md) - locked stack, chunked delivery plan, gates and backlog.
