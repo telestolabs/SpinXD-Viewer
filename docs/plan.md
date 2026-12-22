@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 4 is done. Chunk 4b is next.
+Chunk 4b is done. Chunk 5 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -22,8 +22,8 @@ Chunk 4 is done. Chunk 4b is next.
 | 2 | SRTB notes and fixtures | Done (2026-12-22) |
 | 3 | Timeline v1 and validators | Done (2026-12-22) |
 | 4 | SRTB reader | Done (2026-12-22) |
-| 4b | SRTB writer and round-trip | Planned (next) |
-| 5 | Transport and clock | Planned |
+| 4b | SRTB writer and round-trip | Done (2026-12-22) |
+| 5 | Transport and clock | Planned (next) |
 | 6 | Scene and time mapping | Planned |
 | 7 | Basic notes | Planned |
 | 8 | Advanced notes | Planned |
