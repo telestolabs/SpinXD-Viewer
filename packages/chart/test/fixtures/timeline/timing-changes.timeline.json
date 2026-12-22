@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "timeBase": {
+    "unit": "seconds",
+    "origin": "audio-clip",
+    "audioOffsetSeconds": 0.25
+  },
+  "metadata": {
+    "title": "Tempo Garden",
+    "subtitle": "Original synthetic fixture",
+    "artist": "Fixture Ensemble",
+    "featArtists": "",
+    "charter": "SpinXD Viewer Tests",
+    "description": "Synthetic chart with BPM, time-signature and cue-point changes.",
+    "trackLabel": "Fixtures",
+    "spotifyLink": "",
+    "appleMusicLink": "",
+    "titleOffsetY": 0,
+    "trackOrder": 0,
+    "trackId": 0,
+    "trackType": 1,
+    "editorFunction": "",
+    "allowCustomLeaderboardCreation": false
+  },
+  "assets": {
+    "albumArt": {
+      "bundle": "",
+      "assetName": "timing-changes",
+      "guid": ""
+    },
+    "audio": {
+      "reference": {
+        "bundle": "",
+        "assetName": "timing-changes_0",
+        "guid": ""
+      },
+      "decibelOffset": 0
+    }
+  },
+  "timing": {
+    "bpmMarkers": [
+      {
+        "time": 0.25,
+        "beatLength": 0.5,
+        "type": 0
+      },
+      {
+        "time": 4.25,
+        "beatLength": 0.4,
+        "type": 0
+      },
+      {
+        "time": 7.45,
+        "beatLength": 0.42857142857142855,
+        "type": 0
+      }
+    ],
+    "timeSignatureMarkers": [
+      {
+        "startingBeat": -4,
+        "ticksPerBar": 4,
+        "tickDivisor": 4,
+        "beatLengthType": 0,
+        "beatLengthDotted": 0
+      },
+      {
+        "startingBeat": 0,
+        "ticksPerBar": 3,
+        "tickDivisor": 4,
+        "beatLengthType": 0,
+        "beatLengthDotted": 0
+      },
+      {
+        "startingBeat": 8,
+        "ticksPerBar": 7,
+        "tickDivisor": 4,
+        "beatLengthType": 0,
+        "beatLengthDotted": 0
+      },
+      {
+        "startingBeat": 16,
+        "ticksPerBar": 8,
+        "tickDivisor": 8,
+        "beatLengthType": 0,
+        "beatLengthDotted": 0
+      }
+    ],
+    "cuePoints": [
+      {
+        "name": "Intro",
+        "time": 0.25
+      },
+      {
+        "name": "Change",
+        "time": 4.25
+      },
+      {
+        "name": "Bridge",
+        "time": 7.45
+      },
+      {
+        "name": "Outro",
+        "time": 12
+      }
+    ],
+    "lyrics": {
+      "events": [],
+      "fullLyricsString": ""
+    }
+  },
+  "difficulties": [
+    {
+      "slot": 0,
+      "type": 2,
+      "label": "Easy",
+      "rating": 0,
+      "active": false,
+      "clipData": [],
+      "notes": []
+    },
+    {
+      "slot": 1,
+      "type": 3,
+      "label": "Normal",
+      "rating": 0,
+      "active": false,
+      "clipData": [],
+      "notes": []
+    },
+    {
+      "slot": 2,
+      "type": 4,
+      "label": "Hard",
+      "rating": 17,
+      "active": true,
+      "clipData": [
+        {
+          "clipIndex": 0,
+          "startBar": -1,
+          "endBar": 8,
+          "transitionIn": {
+            "mode": "fade-outside",
+            "value": 1.5,
+            "offset": 0
+          },
+          "transitionOut": {
+            "mode": "fade-outside",
+            "value": 2,
+            "offset": 0
+          }
+        }
+      ],
+      "notes": [
+        {
+          "kind": "match",
+          "time": 0.25,
+          "column": -2,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "beat",
+          "time": 2.25,
+          "column": 0,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "tap",
+          "time": 4.25,
+          "column": -1,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "match",
+          "time": 4.65,
+          "column": 2,
+          "color": "red",
+          "visible": true
+        },
+        {
+          "kind": "beat",
+          "time": 7.45,
+          "column": 0,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "tap",
+          "time": 7.87857,
+          "column": 2,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "match",
+          "time": 8.30714,
+          "column": -2,
+          "color": "blue",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "slot": 3,
+      "type": 5,
+      "label": "Expert",
+      "rating": 0,
+      "active": false,
+      "clipData": [],
+      "notes": []
+    },
+    {
+      "slot": 4,
+      "type": 6,
+      "label": "XD",
+      "rating": 0,
+      "active": false,
+      "clipData": [],
+      "notes": []
+    }
+  ]
+}

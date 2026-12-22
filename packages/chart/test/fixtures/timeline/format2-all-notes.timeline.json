@@ -1,0 +1,372 @@
+{
+  "version": 1,
+  "timeBase": {
+    "unit": "seconds",
+    "origin": "audio-clip",
+    "audioOffsetSeconds": -0.75
+  },
+  "metadata": {
+    "title": "Binary Night",
+    "subtitle": "Original synthetic fixture",
+    "artist": "Fixture Ensemble",
+    "featArtists": "",
+    "charter": "SpinXD Viewer Tests",
+    "description": "Synthetic format 2 chart with every default note type.",
+    "trackLabel": "Fixtures",
+    "spotifyLink": "",
+    "appleMusicLink": "",
+    "titleOffsetY": 0,
+    "trackOrder": 0,
+    "trackId": 0,
+    "trackType": 1,
+    "editorFunction": "",
+    "allowCustomLeaderboardCreation": false
+  },
+  "assets": {
+    "albumArt": {
+      "bundle": "",
+      "assetName": "format2-all-notes",
+      "guid": ""
+    },
+    "audio": {
+      "reference": {
+        "bundle": "",
+        "assetName": "format2-all-notes_0",
+        "guid": ""
+      },
+      "decibelOffset": 0
+    }
+  },
+  "timing": {
+    "bpmMarkers": [
+      {
+        "time": -0.75,
+        "beatLength": 0.4,
+        "type": 0
+      }
+    ],
+    "timeSignatureMarkers": [
+      {
+        "startingBeat": 0,
+        "ticksPerBar": 4,
+        "tickDivisor": 4,
+        "beatLengthType": 0,
+        "beatLengthDotted": 0
+      }
+    ],
+    "cuePoints": [
+      {
+        "name": "Start",
+        "time": -0.75
+      },
+      {
+        "name": "Chorus",
+        "time": 7.25
+      }
+    ],
+    "lyrics": {
+      "events": [],
+      "fullLyricsString": ""
+    }
+  },
+  "difficulties": [
+    {
+      "slot": 0,
+      "type": 2,
+      "label": "Easy",
+      "rating": 0,
+      "active": false,
+      "clipData": [],
+      "notes": []
+    },
+    {
+      "slot": 1,
+      "type": 3,
+      "label": "Normal",
+      "rating": 0,
+      "active": false,
+      "clipData": [],
+      "notes": []
+    },
+    {
+      "slot": 2,
+      "type": 4,
+      "label": "Hard",
+      "rating": 0,
+      "active": false,
+      "clipData": [],
+      "notes": []
+    },
+    {
+      "slot": 3,
+      "type": 5,
+      "label": "Expert",
+      "rating": 0,
+      "active": false,
+      "clipData": [
+        {
+          "clipIndex": 0,
+          "startBar": 0,
+          "endBar": 20,
+          "transitionIn": {
+            "mode": "none",
+            "value": 0,
+            "offset": 0
+          },
+          "transitionOut": {
+            "mode": "none",
+            "value": 0,
+            "offset": 0
+          }
+        }
+      ],
+      "notes": [
+        {
+          "kind": "match",
+          "time": 0.25,
+          "column": -2,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "beat",
+          "time": 0.65,
+          "column": 0,
+          "color": "blue",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "slot": 4,
+      "type": 6,
+      "label": "XD",
+      "rating": 43,
+      "active": true,
+      "clipData": [
+        {
+          "clipIndex": 0,
+          "startBar": 0,
+          "endBar": 20,
+          "transitionIn": {
+            "mode": "fade-outside",
+            "value": 1.5,
+            "offset": 0
+          },
+          "transitionOut": {
+            "mode": "fade-outside",
+            "value": 2,
+            "offset": 0.25
+          }
+        }
+      ],
+      "notes": [
+        {
+          "kind": "match",
+          "time": 0.25,
+          "column": -2,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "match",
+          "time": 0.25,
+          "column": 2,
+          "color": "red",
+          "visible": true
+        },
+        {
+          "kind": "tap",
+          "time": 0.45,
+          "column": -1,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "match",
+          "time": 0.65,
+          "column": -3,
+          "color": "blue",
+          "visible": false
+        },
+        {
+          "kind": "match",
+          "time": 0.65,
+          "column": 3,
+          "color": "red",
+          "visible": false
+        },
+        {
+          "kind": "beat",
+          "time": 0.85,
+          "column": 0,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "tap",
+          "time": 0.85,
+          "column": 1,
+          "color": "red",
+          "visible": true
+        },
+        {
+          "kind": "spinRight",
+          "time": 1.25,
+          "column": 0,
+          "color": "blue",
+          "visible": true,
+          "duration": 0.5,
+          "end": "explicit",
+          "pairId": "spin-1"
+        },
+        {
+          "kind": "spinEnd",
+          "time": 1.75,
+          "column": -2,
+          "color": "blue",
+          "visible": true,
+          "pairId": "spin-1"
+        },
+        {
+          "kind": "spinLeft",
+          "time": 2.25,
+          "column": 0,
+          "color": "blue",
+          "visible": true,
+          "duration": 0.5,
+          "end": "explicit",
+          "pairId": "spin-2"
+        },
+        {
+          "kind": "spinEnd",
+          "time": 2.75,
+          "column": 2,
+          "color": "blue",
+          "visible": true,
+          "pairId": "spin-2"
+        },
+        {
+          "kind": "scratch",
+          "time": 3.25,
+          "column": 0,
+          "color": "blue",
+          "visible": true,
+          "duration": 0.5,
+          "end": "implicit"
+        },
+        {
+          "kind": "tap",
+          "time": 3.75,
+          "column": 1,
+          "color": "red",
+          "visible": true
+        },
+        {
+          "kind": "beat",
+          "time": 4.25,
+          "column": 0,
+          "color": "blue",
+          "visible": true,
+          "pairId": "beat-1",
+          "duration": 0.5
+        },
+        {
+          "kind": "holdStart",
+          "time": 4.25,
+          "column": -2,
+          "color": "red",
+          "visible": true,
+          "curve": "curve-out",
+          "duration": 0.5,
+          "pairId": "hold-1"
+        },
+        {
+          "kind": "holdPoint",
+          "time": 4.5,
+          "column": 0,
+          "color": "red",
+          "visible": true,
+          "curve": "linear",
+          "pairId": "hold-1"
+        },
+        {
+          "kind": "holdEnd",
+          "time": 4.75,
+          "column": 2,
+          "color": "red",
+          "visible": true,
+          "release": false,
+          "pairId": "hold-1"
+        },
+        {
+          "kind": "beatRelease",
+          "time": 4.75,
+          "column": 0,
+          "color": "blue",
+          "visible": true,
+          "release": true,
+          "pairId": "beat-1"
+        },
+        {
+          "kind": "holdStart",
+          "time": 5.25,
+          "column": -1,
+          "color": "blue",
+          "visible": true,
+          "curve": "default",
+          "duration": 0.25,
+          "pairId": "hold-2"
+        },
+        {
+          "kind": "holdEnd",
+          "time": 5.5,
+          "column": 2,
+          "color": "blue",
+          "visible": true,
+          "release": true,
+          "pairId": "hold-2"
+        },
+        {
+          "kind": "beat",
+          "time": 5.75,
+          "column": 0,
+          "color": "blue",
+          "visible": true,
+          "pairId": "beat-2",
+          "duration": 0.5
+        },
+        {
+          "kind": "beatRelease",
+          "time": 6.25,
+          "column": 0,
+          "color": "blue",
+          "visible": true,
+          "release": false,
+          "pairId": "beat-2"
+        },
+        {
+          "kind": "match",
+          "time": 6.5,
+          "column": -7,
+          "color": "blue",
+          "visible": true
+        },
+        {
+          "kind": "tap",
+          "time": 6.75,
+          "column": 2,
+          "color": "red",
+          "visible": true
+        },
+        {
+          "kind": "match",
+          "time": 7.25,
+          "column": 2,
+          "color": "red",
+          "visible": true
+        }
+      ]
+    }
+  ]
+}
