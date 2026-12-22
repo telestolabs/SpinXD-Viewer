@@ -2,7 +2,7 @@
 
 This document describes the Spin Rhythm XD track bundle (`.srtb`) format as far as the
 chart package needs it. It is the reference for the reader (chunk 4), the writer (chunk
-4b) and the planned Timeline contract in `docs/timeline.md` (chunk 3). The reader accepts format 0
+4b) and the Timeline contract in [timeline.md](timeline.md). The reader accepts format 0
 float notes, legacy files without a format field and format 2 `binaryNotes`; the writer
 emits the modern schema with format 2 notes at 100,000 ticks per second.
 
@@ -368,7 +368,7 @@ references are the release gate.
 
 ## 9. Timeline coverage
 
-The Timeline in `docs/timeline.md` (chunk 3) needs to represent every playback and
+The Timeline in [timeline.md](timeline.md) needs to represent every playback and
 write-only input below. Hosts supply media bytes; the Timeline carries references only.
 
 | Timeline data | SRTB source |

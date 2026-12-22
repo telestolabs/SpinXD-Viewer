@@ -104,28 +104,29 @@ Generator consumes the chart package before the viewer's 0.1.0 release. From chu
 
 ## Timeline contract
 
-The Timeline is the single write-capable contract between Generator, the chart package, playback and rendering. `docs/timeline.md`, delivered in chunk 3, defines the fields, versioning rules and time base. It is JSON-serialisable so Generator's Rust side can produce it, and validators run at package and viewer boundaries.
+The Timeline is the single write-capable contract between Generator, the chart package, playback and rendering. [timeline.md](timeline.md) defines the v1 fields, versioning rules and time base. It is JSON-serialisable so Generator's Rust side can produce it, and validators run at package and viewer boundaries.
 
-It must cover:
+It covers:
 
 - A format version, so hosts, generators and stored timelines can be checked against what the reader, writer and viewer understand.
-- Track metadata such as title, artist, charter and display fields, plus asset references for the audio clip and album art. Media bytes are never embedded in the Timeline.
-- All six difficulty slots in slot order, each with its difficulty type, active flag, display label, rating, its own timing data, notes, clip data and asset references. Standard labels cover Easy, Normal, Hard, Expert, XD and RemiXD. Active unknown or custom kinds still get a fallback label when their notes can be read.
+- Track metadata such as title, artist, charter and display fields, plus asset references for the shared audio clip and album art. Media bytes are never embedded in the Timeline.
+- Shared timing at chart level: audio offset, BPM markers with marker type, time signatures, cue points and lyrics.
+- Ordered difficulty slots (5 or 6 in standard charts), each with its difficulty type, active flag, display label, rating, per-difficulty clip data and notes. Standard labels cover Easy, Normal, Hard, Expert, XD and RemiXD. Active unknown or custom kinds still get a fallback label when their notes can be read.
 - Per-difficulty clip data: clip index, start and end bars, transition modes, transition values and offsets.
-- BPM markers with their timing and marker type, time signatures and cue points. These are kept as structured markers rather than flattened into note times.
 - Note events for every default note type: matched notes, tap notes, holds and hold points, spins, scratches, beat notes and beat releases. The data includes pairing and durations, hold curve types, release and liftoff markers, explicit spin or scratch ends, colour and visibility, column, and same-time ordering.
+- Optional JSON-only `extensions` bags for best-effort legacy or unknown field preservation.
 
 ### Time base and offset
 
-Timeline playback time is audio-clip seconds. BPM markers and cue points already use that base.
+Timeline playback time is audio-clip seconds. `timeBase` explicitly records the unit, origin and `audioOffsetSeconds`; BPM markers and cue points already use that base, and the first BPM marker is beat 0.
 
-The first BPM marker's `clipTime` is the audio offset. Source notes use chart-timeline seconds, so the reader normalises them with `audio time = offset + source note time`. The writer subtracts the offset before converting notes back to 100,000-tick integers. The transport, renderer and host-driven time therefore never need to know about the source offset; the conversion exists only at the chart package boundary.
+The first BPM marker's `clipTime` becomes the audio offset and marker time. Source notes use chart-timeline seconds, so the reader normalises them with `audio time = offset + source note time`. The writer subtracts the offset before converting notes back to 100,000-tick integers. The transport, renderer and host-driven time therefore never need to know about the source offset; the conversion exists only at the chart package boundary.
 
 ### Write-only fields and rendering
 
 The Timeline carries fields that only the writer needs, such as asset references, marker types and clip transitions. The renderer ignores those and derives its own playback structures from the same Timeline. Hosts, Generator and the viewer all speak one contract.
 
-The Timeline is self-contained per difficulty. The viewer exposes only active difficulty slots; inactive slots can hold stale notes and are preserved solely for round trips. Switching difficulty does not reparse the source file; it selects another active difficulty entry and resets derived visual state at the current time.
+The Timeline is self-contained per difficulty for playback: shared chart timing is read once, each difficulty carries its clip data and notes, and inactive slots can hold stale notes and are preserved solely for round trips. The viewer exposes only active difficulty slots; switching difficulty does not reparse the source file, it selects another active difficulty entry and resets derived visual state at the current time.
 
 The renderer must never branch on raw SRTB fields. If a chart cannot be represented cleanly in the Timeline, the right fix is usually in the contract or chart package, not in the renderer or the public API.
 
