@@ -45,8 +45,9 @@ Versioning policy:
   `undefined`, `NaN` or `Infinity`.
 
 `extensions` is optional on every object except `timeBase`. It holds best-effort
-write-only data such as legacy SRTB fields. Renderers ignore it and writers may use it
-to restore source fields.
+write-only data such as legacy SRTB fields. Renderers ignore it; `writeSrtb` merges it
+into embedded SRTB objects whose keys do not collide. Root, `timeBase`, `assets` and
+audio-container extensions are not emitted.
 
 ## 2. Time base and audio offset
 
@@ -395,3 +396,7 @@ kinds as first-class events, and in-engine verification of writer acceptance or
 `readSrtb(input)` from the chart package converts raw SRTB text, bytes or wrapper
 objects into this contract and validates the result. Reader inputs, leniency rules and
 errors are documented in [srtb-format.md](srtb-format.md#10-reader-and-writer-boundaries).
+
+`writeSrtb(timeline)` validates a Timeline and returns a modern single-line SRTB format
+2 string; the field-by-field mapping is in
+[srtb-format.md](srtb-format.md#writer-mapping).

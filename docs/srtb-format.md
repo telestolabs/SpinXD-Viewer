@@ -406,13 +406,52 @@ the chart package rather than the renderer.
     malformed or unknown note rows without crashing. It returns no separate warnings
     list. The output is always checked with `validateTimeline`.
   - The reader never executes chart data as code or injects it into HTML.
-- **Writer (chunk 4b):** emit modern single-line JSON with the three top-level keys,
-  `noteSerializationFormat: 2`, integer `binaryNotes` at 100,000 ticks/s, `notes: []`,
-  `notesCompressed: ""`, modern difficulty refs and asset references. Preserve
-  semantic data and unknown-field preservation best effort. Package a smoke test that
-  writes a chart, reads it back and installs from a packed tarball.
+- **Writer (chunk 4b):** `writeSrtb(timeline)` in `spinxd-chart` validates the Timeline
+  (throwing `TimelineValidationError` with issues if invalid) and returns a single-line
+  UTF-8 JSON `.srtb` string with no BOM or trailing newline. Output uses the modern
+  three-key wrapper, `clipInfoCount: 1`, modern TrackInfo/TrackData/ClipInfo keys and
+  format 2 notes. Writing the same Timeline twice produces identical output.
 - **Media:** the chart package never decodes or embeds audio or album art. It only reads
   references for the viewer and writer.
+
+### Writer mapping
+
+| Timeline | Written SRTB |
+| --- | --- |
+| Root | Exactly `unityObjectValuesContainer`, `largeStringValuesContainer`, `clipInfoCount`. UOV entries are TrackInfo, TrackData_0 to TrackData_n-1 and ClipInfo_0; LSV values are stringified JSON objects. |
+| `version` | Not stored; the writer emits format 2 schema. |
+| `metadata` | Modern TrackInfo keys: track order/id/type, artist, feat artists, title, subtitle, label, charter, description, title offset, links, editor flags, album art reference, empty background fields and difficulty refs in slot order. `appleMusicLink` is emitted only when non-empty. |
+| `assets.albumArt`, `assets.audio` | Asset references become `{"bundle","assetName","m_guid": guid}`; `audio.reference` goes to `ClipInfo.clipAssetReference`; `audio.decibelOffset` goes to `ClipInfo.decibelOffset`. |
+| `timing.bpmMarkers` | `{"beatLength","clipTime": time,"type"}`; first marker time equals `timeBase.audioOffsetSeconds`. |
+| `timing.timeSignatureMarkers` | The five marker fields unchanged. |
+| `timing.cuePoints` | `{"name","time"}` unchanged. |
+| `timing.lyrics` | `{"events","fullLyricsString"}` unchanged. |
+| `difficulties[]` | `TrackData_i` modern keys with `difficultyType`, `difficultyRating`, active ref in `TrackInfo.difficulties[i]`, clip data and format 2 notes. Labels are derived on read; standard/fallback labels are not stored in SRTB. Defaults use `revisionVersion: 0`, `compatibilityVersion: 0`, `previewLoopBars: {min: 4, max: 12}`, `goBeatOffsetFromFirstNote: -4.0`, empty tutorial/background/spline references and `lastEditedOnDate: ""`. |
+| `difficulty.clipData` | `clipIndex`, bar range, transitions flattened to `transitionIn`/`transitionInValue`/`transitionInOffset` and the matching out fields. Modes map `none` to 0, `fade-outside` to 1, `fade-inside` to 2. |
+| `difficulty.notes` | Format 2 `binaryNotes` in the Timeline's order, `notes: []`, `noteSerializationFormat: 2`, `notesCompressed: ""`. `tk = Math.round((time - audioOffsetSeconds) * 100000)`; non-tick-aligned times round to the nearest tick. |
+
+Note field mapping:
+
+| Timeline note | Written `tp` | Written `s` |
+| --- | --- | --- |
+| `match`, `tap`, `beat`, `spinRight`, `spinLeft`, `scratch` | `0`, `8`, `1`, `2`, `3`, `12` | `0` |
+| `holdStart`, `holdPoint` | `4`, `5` | curve code `0`-`5` from `curve` |
+| `holdEnd` | `5` | `2` when `release`, otherwise `0` |
+| `spinEnd` | `5` | `0` |
+| `beatRelease` | `11` | `1` when `release`, otherwise `2` |
+
+`color` and `visible` map to `c`: blue visible `0`, red visible `1`, blue invisible
+`2`, red invisible `3`. `column` maps to `p`. Pair IDs are not serialized; the flat
+same-time order and event kinds are written so the reader reconstructs the same pairing
+and deterministic IDs. Explicit spin ends stay `spinEnd` rows; implicit and default spin
+durations are derived on read from following notes.
+
+`extensions` bags on embedded objects with an SRTB analogue (metadata, asset references,
+timing, markers, cue points, lyrics, difficulty, clip data, notes) are merged into the
+written object after known keys when their keys do not collide. Root, timeBase, assets
+container and audio container extensions are not emitted. Unknown legacy fields not
+stored in `extensions` are dropped; unknown-field preservation is best effort, while the
+semantic fields round trip.
 
 ## 11. Verification and fixtures
 
@@ -457,6 +496,13 @@ Timelines with 42 difficulty slots (25 active, 17 inactive, 1 with stale notes) 
 27,291 notes in total. Every slot, note count, note order and normalised note time
 (within 1e-6 seconds), BPM/time-signature/cue count, clipData count, metadata field and
 audio reference matched the source, and every Timeline passed `validateTimeline`.
+
+After the chunk 4b writer landed, all eight private charts also round-tripped through
+`readSrtb` -> `writeSrtb` -> `readSrtb`, and a second write of the round-tripped
+Timeline was byte-identical. Every slot, type, label, rating, active flag, clipData, timing
+marker, metadata field and asset reference matched; note kinds, pairings, curves,
+releases, columns and colours matched; note times differed by at most 5e-6 seconds (half
+a 100,000-tick step) and durations by at most 9.71e-6 seconds from tick rounding.
 In-engine writer acceptance and unknown-field preservation still need a game test.
 
 ## Unverified behaviour

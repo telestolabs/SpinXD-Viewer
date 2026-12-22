@@ -56,7 +56,7 @@ Generator consumes the chart package before the viewer's 0.1.0 release. From chu
 ### Chart package
 
 - Converts raw `.srtb` data into the Timeline model. The reader (`readSrtb`) accepts format 0 float notes, legacy files without a format field and format 2 `binaryNotes`; the format reference is [srtb-format.md](srtb-format.md).
-- Serialises timelines back to modern-schema `.srtb` using format 2 (`noteSerializationFormat: 2`, `binaryNotes`, 100,000 ticks per second). The writer is chunk 4b and lands before the viewer engine because Generator depends on it.
+- Serialises timelines back to modern-schema `.srtb` using format 2 (`noteSerializationFormat: 2`, `binaryNotes`, 100,000 ticks per second) via `writeSrtb`. The writer is chunk 4b and lands before the viewer engine because Generator depends on it.
 - Round trips preserve notes, pairing, timing markers, time signatures, cue points, metadata, difficulty slots, clip data and asset references. Preserving every legacy or unknown field from old charts is best effort, not a release gate.
 - Reports structural problems clearly, but does not reject charts for style or playability reasons.
 - Contains no Three.js, DOM, audio, rendering or Node built-in APIs. Inputs are plain strings, byte arrays or objects, which keeps it runtime-neutral.
