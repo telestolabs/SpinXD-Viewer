@@ -391,3 +391,7 @@ Not yet in v1: multiple audio clips, multi-clip `clipIndex` mappings, unknown no
 kinds as first-class events, and in-engine verification of writer acceptance or
 `beatLengthType`/dotted/time-signature quirks. Those remain tracked in
 [plan.md](plan.md), [decisions.md](decisions.md) and [srtb-format.md](srtb-format.md).
+
+`readSrtb(input)` from the chart package converts raw SRTB text, bytes or wrapper
+objects into this contract and validates the result. Reader inputs, leniency rules and
+errors are documented in [srtb-format.md](srtb-format.md#10-reader-and-writer-boundaries).

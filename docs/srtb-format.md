@@ -388,12 +388,24 @@ the chart package rather than the renderer.
 
 ## 10. Reader and writer boundaries
 
-- **Reader (chunk 4):** accept text, bytes or already-decoded objects; accept formats 0,
-  absent and 2; normalise note times; preserve all six difficulty slots, inactive slots
-  and raw unknown fields/notes best effort; report malformed JSON, missing required
-  container fields and malformed JSON-encoded values with clear errors; be lenient about
-  unusual fields and charting quality. Never execute chart data as code or inject it
-  into HTML.
+- **Reader (chunk 4):** `readSrtb(input)` in `spinxd-chart` accepts UTF-8 JSON text,
+  bytes (`ArrayBuffer` or typed array views) or an already-parsed wrapper object and
+  returns a validated Timeline. It accepts formats 0, absent and 2, normalises note
+  times with the audio offset, maps default note types to semantic kinds and applies
+  the hold, spin and beat pairing rules above. `SrtbInput` and `SrtbReadIssue` are
+  exported alongside `readSrtb` and `SrtbReadError`.
+  - Structural failures throw `SrtbReadError` with path issues: invalid input or JSON,
+    missing container keys or required objects, missing TrackData for a difficulty
+    slot, missing audio reference, a difficulty list that is not 5 or 6 slots or has
+    no active slot, empty BPM or time-signature lists, and unsupported
+    `noteSerializationFormat` values other than 0, 2 or absent.
+  - Lenient handling fills defaults for missing optional metadata, asset, clip and
+    lyrics fields; ignores unknown fields and extra mod LSV entries; keeps unknown
+    difficulty types with a `Difficulty <type>` fallback label; sorts or de-duplicates
+    marker lists; normalises malformed clip ranges and transitions; and skips
+    malformed or unknown note rows without crashing. It returns no separate warnings
+    list. The output is always checked with `validateTimeline`.
+  - The reader never executes chart data as code or injects it into HTML.
 - **Writer (chunk 4b):** emit modern single-line JSON with the three top-level keys,
   `noteSerializationFormat: 2`, integer `binaryNotes` at 100,000 ticks/s, `notes: []`,
   `notesCompressed: ""`, modern difficulty refs and asset references. Preserve
@@ -439,8 +451,13 @@ LSV values and no parse failures. Across 27,291 note rows:
   `scoreMedalThresholds`, `noteStats` and legacy difficulty refs
 - one 2026 mod chart carried extra LSV keys with no matching UOV entries
 
-This confirms the documented field shapes and the notes in the synthetic fixtures;
-in-engine writer acceptance and unknown-field preservation still need a game test.
+This confirms the documented field shapes and the notes in the synthetic fixtures.
+After the chunk 4 reader landed, `readSrtb` converted all eight private charts to valid
+Timelines with 42 difficulty slots (25 active, 17 inactive, 1 with stale notes) and
+27,291 notes in total. Every slot, note count, note order and normalised note time
+(within 1e-6 seconds), BPM/time-signature/cue count, clipData count, metadata field and
+audio reference matched the source, and every Timeline passed `validateTimeline`.
+In-engine writer acceptance and unknown-field preservation still need a game test.
 
 ## Unverified behaviour
 
