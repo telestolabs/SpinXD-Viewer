@@ -118,9 +118,7 @@ describe("decodeSrtbContainer", () => {
       entries[0]!.jsonKey = "SO_Missing";
     }, "srtb.unityObjectValuesContainer.values[0].jsonKey");
     expectReadError((root) => {
-      const values = asRecord(root.largeStringValuesContainer).values as Array<
-        Record<string, unknown>
-      >;
+      const values = asRecord(root.largeStringValuesContainer).values as unknown[];
       values.push("broken");
     }, "srtb.largeStringValuesContainer.values[7]");
     expectReadError((root) => {
