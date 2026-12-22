@@ -14,14 +14,14 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 2 is done. Chunk 3 is next.
+Chunk 3 is done. Chunk 4 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
 | 1 | Workspace scaffold | Done (2026-12-20) |
 | 2 | SRTB notes and fixtures | Done (2026-12-22) |
-| 3 | Timeline v1 and validators | Planned (next) |
-| 4 | SRTB reader | Planned |
+| 3 | Timeline v1 and validators | Done (2026-12-22) |
+| 4 | SRTB reader | Planned (next) |
 | 4b | SRTB writer and round-trip | Planned |
 | 5 | Transport and clock | Planned |
 | 6 | Scene and time mapping | Planned |
