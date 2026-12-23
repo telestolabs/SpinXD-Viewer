@@ -86,13 +86,35 @@ body {
 
 .controls {
   display: grid;
-  grid-template-columns: auto minmax(120px, 1fr) auto;
+  grid-template-columns: auto auto minmax(120px, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
   border: 1px solid #1c2952;
   border-radius: 12px;
   background: #0a1024;
+}
+
+.play-button {
+  min-width: 68px;
+  padding: 7px 12px;
+  border: 1px solid #3f5da8;
+  border-radius: 8px;
+  background: #1b2d63;
+  color: #eef3ff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.play-button:hover {
+  background: #243b80;
+}
+
+.play-button:focus-visible {
+  outline: 2px solid #79f7d2;
+  outline-offset: 2px;
 }
 
 .time-label {
@@ -117,10 +139,23 @@ body {
 
 @media (max-width: 560px) {
   .controls {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: auto 1fr auto;
   }
 
   .time-label {
     grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .play-button {
+    grid-column: 1;
+  }
+
+  .scrub {
+    grid-column: 2;
+  }
+
+  .total-time {
+    grid-column: 3;
   }
 }

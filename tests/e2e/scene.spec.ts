@@ -83,3 +83,35 @@ test("resizing the viewport updates the canvas backing size", async ({ page }) =
     )
     .toBe(true);
 });
+
+test("audio playback advances harness time and pause stops it", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/");
+  await expect(page.getByTestId("status")).toContainText("Tempo Garden");
+
+  const play = page.getByTestId("play");
+  await expect(play).toHaveText("Play");
+  await play.click();
+  await expect(play).toHaveText("Pause");
+
+  await expect
+    .poll(async () => Number(await page.getByTestId("current-time").textContent()), {
+      timeout: 5000,
+    })
+    .toBeGreaterThan(0.1);
+
+  const first = Number(await page.getByTestId("current-time").textContent());
+  await page.waitForTimeout(250);
+  const second = Number(await page.getByTestId("current-time").textContent());
+  expect(second).toBeGreaterThan(first);
+
+  await play.click();
+  await expect(play).toHaveText("Play");
+  const paused = Number(await page.getByTestId("current-time").textContent());
+  await page.waitForTimeout(250);
+  const pausedLater = Number(await page.getByTestId("current-time").textContent());
+  expect(Math.abs(pausedLater - paused)).toBeLessThan(0.02);
+  expect(errors).toEqual([]);
+});
