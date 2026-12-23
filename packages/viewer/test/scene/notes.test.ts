@@ -55,27 +55,28 @@ describe("note approach positions", () => {
     const approachDistance = SCENE_LAYOUT.noteApproachDistance;
     const noteTime = 5;
 
+    const hitZ = SCENE_LAYOUT.noteHitZ;
     expect(noteApproachAt(noteTime, noteTime)).toEqual({
       visible: true,
       progress: 0,
-      localZ: 0,
+      localZ: hitZ,
     });
     expect(noteApproachAt(noteTime, noteTime - approachTime / 2)).toMatchObject({
       visible: true,
       progress: 0.5,
-      localZ: -approachDistance / 2,
+      localZ: hitZ - approachDistance / 2,
     });
     expect(noteApproachAt(noteTime, noteTime - approachTime)).toEqual({
       visible: true,
       progress: 1,
-      localZ: -approachDistance,
+      localZ: hitZ - approachDistance,
     });
     expect(noteApproachAt(noteTime, noteTime + 0.01).visible).toBe(false);
     expect(noteApproachAt(noteTime, noteTime - approachTime - 0.01).visible).toBe(false);
     expect(noteApproachAt(noteTime, noteTime - 1, 2, 30)).toMatchObject({
       visible: true,
       progress: 0.5,
-      localZ: -15,
+      localZ: hitZ - 15,
     });
 
     expect(() => noteApproachAt(Number.NaN, 0)).toThrow(RangeError);
@@ -110,7 +111,7 @@ describe("basicNotesAt", () => {
     expect(placements[0]).toMatchObject({
       kind: "match",
       laneIndex: 5,
-      localZ: 0,
+      localZ: SCENE_LAYOUT.noteHitZ,
       progress: 0,
       time: 1.5,
       column: 1,

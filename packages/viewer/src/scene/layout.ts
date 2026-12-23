@@ -18,6 +18,7 @@ export const SCENE_LAYOUT = {
   cameraLookAt: [0, 0.2, -6],
   noteApproachTime: 2.2,
   noteApproachDistance: 38,
+  noteHitZ: -2.5,
   maxPixelRatio: 2,
 } as const;
 
@@ -181,6 +182,6 @@ export const noteApproachAt = (
   return {
     visible: progress >= 0 && progress <= 1,
     progress,
-    localZ: progress === 0 ? 0 : -progress * approachDistance,
+    localZ: SCENE_LAYOUT.noteHitZ - progress * approachDistance,
   };
 };

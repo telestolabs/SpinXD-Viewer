@@ -5,22 +5,28 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  Euler,
   Float32BufferAttribute,
   FogExp2,
   Group,
   HemisphereLight,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
+  RingGeometry,
   Scene,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import type { Material, Object3D } from "three";
 
-import { timeToBeat, type Timeline } from "spinxd-chart";
+import { timeToBeat, type Timeline, type TimelineNote, type TimelineNoteColor } from "spinxd-chart";
 
 import {
   SCENE_LAYOUT,
@@ -29,6 +35,7 @@ import {
   highwayCurveY,
   type SceneViewport,
 } from "./layout.js";
+import { basicNotesAt } from "./notes.js";
 
 export class SceneRendererError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -46,7 +53,8 @@ export interface SceneRendererOptions {
 
 export interface SceneRenderer {
   readonly canvas: HTMLCanvasElement;
-  setTimeline(timeline: Timeline): void;
+  setTimeline(timeline: Timeline, difficultySlot?: number): void;
+  setDifficulty(slot: number): void;
   renderAtTime(timeSeconds: number): void;
   getTime(): number;
   getViewport(): SceneViewport;
@@ -56,6 +64,13 @@ export interface SceneRenderer {
 
 const isFiniteNumber = (value: number): boolean =>
   typeof value === "number" && Number.isFinite(value);
+
+const NOTE_INSTANCE_CAPACITY = 512;
+const NOTE_LIFT = 0.045;
+const NOTE_COLORS: Record<TimelineNoteColor, string> = {
+  blue: "#3aa8ff",
+  red: "#ff4f86",
+};
 
 const createArcBandGeometry = (
   innerRadius: number,
@@ -129,9 +144,20 @@ class ThreeSceneRenderer implements SceneRenderer {
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly flowRows: Mesh[] = [];
+  private readonly highwayGroup: Group;
+  private readonly matchNotes: InstancedMesh;
+  private readonly tapNotes: InstancedMesh;
+  private readonly beatBars: InstancedMesh;
+  private readonly tempMatrix = new Matrix4();
+  private readonly tempPosition = new Vector3();
+  private readonly tempQuaternion = new Quaternion();
+  private readonly tempEuler = new Euler();
+  private readonly tempScale = new Vector3(1, 1, 1);
+  private readonly tempColor = new Color();
   private readonly resizeObserver: ResizeObserver | null = null;
   private readonly windowResizeListener: (() => void) | null = null;
   private timeline: Timeline | null = null;
+  private notes: readonly TimelineNote[] = [];
   private currentTime = 0;
   private viewport: SceneViewport;
   private destroyed = false;
@@ -170,8 +196,43 @@ class ThreeSceneRenderer implements SceneRenderer {
 
     this.buildLighting();
     this.buildEnvironment();
-    this.buildHighway();
+    this.highwayGroup = this.buildHighway();
     this.buildWheel();
+
+    const matchGeometry = new RingGeometry(0.16, 0.26, 28);
+    matchGeometry.rotateX(-Math.PI / 2);
+    this.matchNotes = this.createNoteInstances(
+      matchGeometry,
+      new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, toneMapped: false }),
+    );
+    this.tapNotes = this.createNoteInstances(
+      new BoxGeometry(
+        (SCENE_LAYOUT.highwayWidth / SCENE_LAYOUT.highwayLaneCount) * 0.82,
+        0.1,
+        0.66,
+      ),
+      new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, toneMapped: false }),
+    );
+    this.beatBars = this.createNoteInstances(
+      createCurvedStripGeometry(
+        SCENE_LAYOUT.highwayWidth * 0.94,
+        0.16,
+        SCENE_LAYOUT.highwayCurveRadius,
+        NOTE_LIFT,
+        28,
+      ),
+      new MeshBasicMaterial({
+        color: "#ffffff",
+        side: DoubleSide,
+        transparent: true,
+        opacity: 0.82,
+        toneMapped: false,
+      }),
+    );
+    if (this.timeline) {
+      this.selectDifficulty(this.timeline);
+    }
+    this.updateSceneForTime();
 
     const rect = options.canvas.getBoundingClientRect();
     const initialWidth = rect.width > 0 ? rect.width : 640;
@@ -183,6 +244,7 @@ class ThreeSceneRenderer implements SceneRenderer {
       this.maxPixelRatio,
     );
     this.applyViewport();
+    this.render();
 
     if (options.autoResize !== false) {
       if (typeof ResizeObserver !== "undefined") {
@@ -200,9 +262,20 @@ class ThreeSceneRenderer implements SceneRenderer {
     }
   }
 
-  setTimeline(timeline: Timeline): void {
+  setTimeline(timeline: Timeline, difficultySlot?: number): void {
     this.assertNotDestroyed();
     this.timeline = timeline;
+    this.selectDifficulty(timeline, difficultySlot);
+    this.updateSceneForTime();
+    this.render();
+  }
+
+  setDifficulty(slot: number): void {
+    this.assertNotDestroyed();
+    if (!this.timeline) {
+      throw new SceneRendererError("No timeline has been loaded");
+    }
+    this.selectDifficulty(this.timeline, slot);
     this.updateSceneForTime();
     this.render();
   }
@@ -286,6 +359,22 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.resize(width, height, ratio);
   }
 
+  private selectDifficulty(timeline: Timeline, difficultySlot?: number): void {
+    const active = timeline.difficulties.filter((difficulty) => difficulty.active);
+    const selected =
+      difficultySlot === undefined
+        ? active[0]
+        : active.find((difficulty) => difficulty.slot === difficultySlot);
+    if (!selected) {
+      throw new SceneRendererError(
+        difficultySlot === undefined
+          ? "Timeline has no active difficulty"
+          : `Active difficulty slot ${difficultySlot} is not available`,
+      );
+    }
+    this.notes = selected.notes;
+  }
+
   private updateSceneForTime(): void {
     const beat = this.timeline ? timeToBeat(this.timeline, this.currentTime) : this.currentTime * 2;
     for (let index = 0; index < this.flowRows.length; index += 1) {
@@ -294,6 +383,76 @@ class ThreeSceneRenderer implements SceneRenderer {
         row.position.z = flowRowZ(beat, index, this.flowRows.length) - SCENE_LAYOUT.highwayNearZ;
       }
     }
+    this.updateNotes();
+  }
+
+  private updateNotes(): void {
+    const placements = this.notes.length > 0 ? basicNotesAt(this.notes, this.currentTime) : [];
+    let matchCount = 0;
+    let tapCount = 0;
+    let beatCount = 0;
+    const radius = SCENE_LAYOUT.highwayCurveRadius;
+
+    for (const placement of placements) {
+      if (placement.kind === "beat") {
+        if (beatCount >= NOTE_INSTANCE_CAPACITY) continue;
+        this.tempMatrix.makeTranslation(0, 0, placement.localZ);
+        this.beatBars.setMatrixAt(beatCount, this.tempMatrix);
+        this.tempColor.set(NOTE_COLORS[placement.color]);
+        this.beatBars.setColorAt(beatCount, this.tempColor);
+        beatCount += 1;
+        continue;
+      }
+
+      const mesh = placement.kind === "match" ? this.matchNotes : this.tapNotes;
+      const count = placement.kind === "match" ? matchCount : tapCount;
+      if (count >= NOTE_INSTANCE_CAPACITY) continue;
+
+      const x = placement.laneX;
+      const offset = highwayCurveY(x, radius) + NOTE_LIFT + (placement.kind === "tap" ? 0.025 : 0);
+      const under = Math.max(0.0001, radius * radius - x * x);
+      const angle = Math.atan(-x / Math.sqrt(under));
+      this.tempPosition.set(x, offset, placement.localZ);
+      this.tempEuler.set(0, 0, angle);
+      this.tempQuaternion.setFromEuler(this.tempEuler);
+      this.tempMatrix.compose(this.tempPosition, this.tempQuaternion, this.tempScale);
+      mesh.setMatrixAt(count, this.tempMatrix);
+      this.tempColor.set(NOTE_COLORS[placement.color]);
+      mesh.setColorAt(count, this.tempColor);
+      if (placement.kind === "match") {
+        matchCount += 1;
+      } else {
+        tapCount += 1;
+      }
+    }
+
+    this.commitNoteInstances(this.matchNotes, matchCount);
+    this.commitNoteInstances(this.tapNotes, tapCount);
+    this.commitNoteInstances(this.beatBars, beatCount);
+  }
+
+  private commitNoteInstances(mesh: InstancedMesh, count: number): void {
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) {
+      mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  private createNoteInstances(geometry: BufferGeometry, material: Material): InstancedMesh {
+    this.trackGeometry(geometry);
+    this.trackMaterial(material);
+    const mesh = new InstancedMesh(geometry, material, NOTE_INSTANCE_CAPACITY);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    this.tempColor.set("#ffffff");
+    mesh.setColorAt(0, this.tempColor);
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) {
+      mesh.instanceColor.needsUpdate = true;
+    }
+    this.highwayGroup.add(mesh);
+    return mesh;
   }
 
   private render(): void {
@@ -342,7 +501,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     floor.position.set(0, -1, -40);
   }
 
-  private buildHighway(): void {
+  private buildHighway(): Group {
     const group = new Group();
     group.position.set(0, 0, SCENE_LAYOUT.highwayNearZ);
     group.rotation.x = SCENE_LAYOUT.highwayPitch;
@@ -447,6 +606,7 @@ class ThreeSceneRenderer implements SceneRenderer {
       row.position.set(0, 0, -length);
       this.flowRows.push(row);
     }
+    return group;
   }
 
   private buildWheel(): void {
