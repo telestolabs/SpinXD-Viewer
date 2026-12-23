@@ -1,0 +1,163 @@
+/// <reference types="node" />
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+import type { Timeline, TimelineNote } from "spinxd-chart";
+
+import { SCENE_LAYOUT, noteApproachAt, noteLaneIndex, noteLaneX } from "../../src/scene/layout";
+import { basicNotesAt } from "../../src/scene/notes";
+
+const fixturesDir = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../chart/test/fixtures/timeline",
+);
+
+const baseNote = {
+  time: 2,
+  column: 0,
+  color: "blue" as const,
+  visible: true,
+};
+
+const match = (overrides: Partial<TimelineNote> = {}): TimelineNote =>
+  ({
+    kind: "match",
+    ...baseNote,
+    ...overrides,
+  }) as TimelineNote;
+
+describe("note lane mapping", () => {
+  it("maps columns and colours to lane indices and positions", () => {
+    expect(noteLaneIndex(0, "blue")).toBe(0);
+    expect(noteLaneIndex(1, "blue")).toBe(1);
+    expect(noteLaneIndex(0, "red")).toBe(4);
+    expect(noteLaneIndex(-1, "blue")).toBe(7);
+    expect(noteLaneIndex(-4, "blue")).toBe(4);
+    expect(noteLaneIndex(7, "blue")).toBe(7);
+    expect(noteLaneIndex(0, "red", 4)).toBe(0);
+    expect(noteLaneX(0, "blue")).toBeCloseTo(-1.6625, 9);
+    expect(noteLaneX(0, "red")).toBeCloseTo(0.2375, 9);
+    expect(noteLaneX(0, "red", 4, 4)).toBeCloseTo(-1.5, 9);
+
+    expect(() => noteLaneIndex(0.5, "blue")).toThrow(RangeError);
+    expect(() => noteLaneIndex(0, "blue", 0)).toThrow(RangeError);
+    expect(() => noteLaneIndex(Number.NaN, "blue")).toThrow(RangeError);
+    expect(() => noteLaneIndex(0, "green" as "blue")).toThrow(RangeError);
+  });
+});
+
+describe("note approach positions", () => {
+  it("moves linearly from the far approach edge to the hit line", () => {
+    const approachTime = SCENE_LAYOUT.noteApproachTime;
+    const approachDistance = SCENE_LAYOUT.noteApproachDistance;
+    const noteTime = 5;
+
+    expect(noteApproachAt(noteTime, noteTime)).toEqual({
+      visible: true,
+      progress: 0,
+      localZ: 0,
+    });
+    expect(noteApproachAt(noteTime, noteTime - approachTime / 2)).toMatchObject({
+      visible: true,
+      progress: 0.5,
+      localZ: -approachDistance / 2,
+    });
+    expect(noteApproachAt(noteTime, noteTime - approachTime)).toEqual({
+      visible: true,
+      progress: 1,
+      localZ: -approachDistance,
+    });
+    expect(noteApproachAt(noteTime, noteTime + 0.01).visible).toBe(false);
+    expect(noteApproachAt(noteTime, noteTime - approachTime - 0.01).visible).toBe(false);
+    expect(noteApproachAt(noteTime, noteTime - 1, 2, 30)).toMatchObject({
+      visible: true,
+      progress: 0.5,
+      localZ: -15,
+    });
+
+    expect(() => noteApproachAt(Number.NaN, 0)).toThrow(RangeError);
+    expect(() => noteApproachAt(1, Number.NaN)).toThrow(RangeError);
+    expect(() => noteApproachAt(1, 0, 0)).toThrow(RangeError);
+    expect(() => noteApproachAt(1, 0, 1, -1)).toThrow(RangeError);
+  });
+});
+
+describe("basicNotesAt", () => {
+  it("selects only visible basic notes within the approach window", () => {
+    const notes: TimelineNote[] = [
+      match({ time: 0.5 }),
+      match({ time: 1.5, column: 1, color: "red" }),
+      { kind: "tap", time: 2, column: -1, color: "blue", visible: true },
+      { kind: "beat", time: 2.5, column: 0, color: "blue", visible: true },
+      {
+        kind: "holdStart",
+        time: 2.6,
+        column: 2,
+        color: "red",
+        visible: true,
+        curve: "default",
+        duration: 0,
+      },
+      match({ time: 3, visible: false }),
+      match({ time: 10 }),
+    ];
+
+    const placements = basicNotesAt(notes, 1.5);
+    expect(placements).toHaveLength(3);
+    expect(placements[0]).toMatchObject({
+      kind: "match",
+      laneIndex: 5,
+      localZ: 0,
+      progress: 0,
+      time: 1.5,
+      column: 1,
+      color: "red",
+    });
+    expect(placements[0]?.laneX).toBeCloseTo(0.7125, 9);
+    expect(placements[1]).toMatchObject({
+      kind: "tap",
+      laneIndex: 7,
+      progress: 0.5 / SCENE_LAYOUT.noteApproachTime,
+      time: 2,
+      column: -1,
+      color: "blue",
+    });
+    expect(placements[1]?.laneX).toBeCloseTo(1.6625, 9);
+    expect(placements[2]).toMatchObject({
+      kind: "beat",
+      laneIndex: 0,
+      progress: 1 / SCENE_LAYOUT.noteApproachTime,
+      time: 2.5,
+      column: 0,
+      color: "blue",
+    });
+    expect(placements[2]?.laneX).toBeCloseTo(-1.6625, 9);
+    expect(basicNotesAt(notes, 4)).toEqual([]);
+  });
+
+  it("finds the expected basic notes in the timing-changes fixture", () => {
+    const raw = JSON.parse(
+      readFileSync(join(fixturesDir, "timing-changes.timeline.json"), "utf8"),
+    ) as Timeline;
+    const difficulty = raw.difficulties.find((entry) => entry.active);
+    if (!difficulty) throw new Error("missing active difficulty");
+
+    const atTwo = basicNotesAt(difficulty.notes, 2);
+    expect(atTwo.map((note) => [note.kind, note.time])).toEqual([["beat", 2.25]]);
+
+    const atFour = basicNotesAt(difficulty.notes, 4.25);
+    expect(atFour.map((note) => [note.kind, note.time])).toEqual([
+      ["tap", 4.25],
+      ["match", 4.65],
+    ]);
+
+    expect(basicNotesAt(difficulty.notes, 6.5).map((note) => [note.kind, note.time])).toEqual([
+      ["beat", 7.45],
+      ["tap", 7.87857],
+      ["match", 8.30714],
+    ]);
+  });
+});

@@ -16,6 +16,8 @@ export const SCENE_LAYOUT = {
   cameraFov: 44,
   cameraPosition: [0, 3.4, 9.5],
   cameraLookAt: [0, 0.2, -6],
+  noteApproachTime: 2.2,
+  noteApproachDistance: 38,
   maxPixelRatio: 2,
 } as const;
 
@@ -122,4 +124,63 @@ export const highwayCurveY = (
     throw new RangeError("x must be within the curve radius");
   }
   return Math.sqrt(radius * radius - x * x) - radius;
+};
+
+const positiveModulo = (value: number, modulus: number): number =>
+  ((value % modulus) + modulus) % modulus;
+
+export type SceneNoteColor = "blue" | "red";
+
+export const noteLaneIndex = (
+  column: number,
+  color: SceneNoteColor,
+  laneCount: number = SCENE_LAYOUT.highwayLaneCount,
+): number => {
+  assertFinite(column, "column");
+  if (!Number.isInteger(column)) {
+    throw new RangeError("column must be an integer");
+  }
+  if (color !== "blue" && color !== "red") {
+    throw new RangeError('color must be "blue" or "red"');
+  }
+  assertPositiveInteger(laneCount, "laneCount");
+  const colorShift = color === "red" ? 4 : 0;
+  return positiveModulo(column + colorShift, laneCount);
+};
+
+export const noteLaneX = (
+  column: number,
+  color: SceneNoteColor,
+  laneCount: number = SCENE_LAYOUT.highwayLaneCount,
+  width: number = SCENE_LAYOUT.highwayWidth,
+): number => laneCenterX(noteLaneIndex(column, color, laneCount), laneCount, width);
+
+export interface NoteApproachState {
+  visible: boolean;
+  progress: number;
+  localZ: number;
+}
+
+export const noteApproachAt = (
+  noteTime: number,
+  currentTime: number,
+  approachTime: number = SCENE_LAYOUT.noteApproachTime,
+  approachDistance: number = SCENE_LAYOUT.noteApproachDistance,
+): NoteApproachState => {
+  assertFinite(noteTime, "noteTime");
+  assertFinite(currentTime, "currentTime");
+  assertFinite(approachTime, "approachTime");
+  assertFinite(approachDistance, "approachDistance");
+  if (approachTime <= 0) {
+    throw new RangeError("approachTime must be greater than 0");
+  }
+  if (approachDistance < 0) {
+    throw new RangeError("approachDistance must be at least 0");
+  }
+  const progress = (noteTime - currentTime) / approachTime;
+  return {
+    visible: progress >= 0 && progress <= 1,
+    progress,
+    localZ: progress === 0 ? 0 : -progress * approachDistance,
+  };
 };
