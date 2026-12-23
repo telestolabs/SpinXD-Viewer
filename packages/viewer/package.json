@@ -24,6 +24,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "spinxd-chart": "0.0.0"
+    "spinxd-chart": "0.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0"
   }
 }
