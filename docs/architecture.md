@@ -132,14 +132,14 @@ The renderer must never branch on raw SRTB fields. If a chart cannot be represen
 
 ## Playback and timing
 
-- **Audio clock first.** During playback, the audio clock is the source of truth. Animation frames interpolate between clock updates only for smooth rendering; they never accumulate their own time.
-- **Transport separate from renderer.** The transport exposes play, pause, seek, restart, playback rate and volume. Rendering receives a time and derives all note positions from it, so scrubbing and pausing are deterministic.
-- **Two modes.** In normal embeds the viewer owns the audio and transport through the built-in controls. In host-driven mode the viewer renders at a time supplied by the host, which lets an editor drive the preview alongside its own playback engine.
+- **Audio clock first.** During playback, the audio clock is the source of truth. `PlaybackClock` maps audio-context seconds to transport time using anchors and rate; animation frames may interpolate between authoritative samples but never accumulate their own time.
+- **Transport separate from renderer.** One `Transport` interface exposes paused/playing/ended state, time, playback rate, volume, mute, play, pause, seek, restart, events and destroy. Rendering receives a time and derives all note positions from it, so scrubbing and pausing are deterministic.
+- **Two modes.** In normal embeds `WebAudioTransport` owns decoded audio and playback using `AudioContext.currentTime`, `AudioBufferSourceNode` and a gain node. In host-driven mode `HostTransport` renders at time pushed by the host (`setTime`/`setDuration`), which lets an editor drive the preview alongside its own playback engine. `decodeAudioInput` accepts `ArrayBuffer`, typed views, `Blob`/`File`, URLs and strings.
 - **Seeking.** A seek updates the audio position and render time together. Seeking while paused stays paused; seeking while playing resumes from the new position. Dragging a scrubber gives the same result as setting the time directly.
-- **Rate changes.** Playback speed affects transport timing without changing chart data. Pitched or pitch-preserved playback is an implementation detail to settle in the transport chunk.
+- **Rate changes.** Playback speed adjusts transport timing and Web Audio `playbackRate`; pitch follows speed (no time-stretch) and chart data is unchanged.
 - **Difficulty switching.** Switching keeps the current time, selects the new active difficulty entry and clears derived per-note visual state so no stale notes remain.
-- **Autoplay rules.** Browsers block audio until a user gesture. Built-in controls naturally satisfy this; hosts calling `play()` programmatically must account for it.
-- **End state.** Reaching the end stops playback in a clear finished state, with restart or seeking available.
+- **Autoplay rules.** Browsers block audio until a user gesture. Built-in controls naturally satisfy this; hosts calling `play()` programmatically must account for it. A suspended `AudioContext` is resumed before playback starts.
+- **End state.** Reaching the end stops playback in a clear `ended` state with an `ended` event, and releases the active source; restart or seeking recovers from it.
 
 ## Rendering
 

@@ -27,6 +27,7 @@ This file records choices that shape SpinXD Viewer and keeps open questions visi
 | D19 | Delivery plan | The MVP is split into the chunks in [plan.md](plan.md), including early chart-core chunk 4b for the SRTB writer, with gates, a per-chunk definition of done and a post-MVP backlog. The plan is updated as chunks land, and new ideas go to the backlog by default. |
 | D20 | SRTB writer and handoff | The writer lands in Phase 2 as chunk 4b, not post-MVP, because SpinXD Generator depends on it. The reader accepts format 0, legacy absent-format and format 2; the writer emits modern format 2 `binaryNotes` at 100,000 ticks per second. Round trips preserve notes, pairing, timing markers, metadata, difficulty slots, clip data and asset references; legacy unknown-field preservation is best effort. Generator consumes the chart package as a packed npm tarball or an early `0.x` npm release. |
 | D21 | Timeline v1 contract | Timeline v1 is versioned JSON with an explicit audio-clip-seconds time base and offset, shared chart timing, ordered 5- or 6-slot difficulties, a flat ordered semantic note list with pairing and durations, strict runtime validators, timing helpers and optional write-only `extensions` bags for best-effort legacy fields. See [timeline.md](timeline.md). |
+| D22 | Transport and clock | One `Transport` interface (`paused`, `playing`, `ended`) backs both Web Audio and host-driven playback. The Web Audio transport decodes audio inputs, uses `AudioBufferSourceNode`/`GainNode` with an injected `AudioContext` clock and sets `playbackRate` so pitch follows speed. Host-driven transport receives pushed time and duration. Frame time is used only for bounded interpolation, never accumulated. |
 
 ## Notes on key decisions
 
@@ -91,6 +92,14 @@ Notes are a flat ordered array of semantic kinds (`match`, `tap`, `beat`, `beatR
 
 Unknown or legacy fields can be stored in optional JSON-only `extensions` bags on Timeline objects. Renderers ignore them, validators still check known structure strictly, and writers use them for best-effort preservation. Multi-clip charts remain out of v1, matching the MVP's single shared audio clip assumption.
 
+### Transport and clock (D22)
+
+`Transport` exposes `paused`, `playing` and `ended` states, current audio-clip seconds, `playbackRate`, `volume`, `muted`, `play`, `pause`, `seek`, `restart`, `setPlaybackRate`, `setVolume`, `setMuted`, `subscribe` and `destroy`. Events cover state changes, seeks, rate/volume changes and end-of-track. Invalid numbers throw `RangeError`; destroyed audio transports stop sources and disconnect their gain node, and reject `play`/`restart`.
+
+`PlaybackClock` maps monotonic audio-context seconds to transport time using anchors and playback rate, handling pause, seeking, rate changes and end-of-track without rendering. The Web Audio transport reads `AudioContext.currentTime` as the master clock, schedules one `AudioBufferSourceNode` through a gain node, and creates or stops sources on play, pause, seek and restart. `decodeAudioInput` accepts `ArrayBuffer`, typed array views, `Blob` (including `File`), URLs and strings; source media stays explicit and separate from the chart package. Playback speed sets `AudioBufferSourceNode.playbackRate`, so pitch follows speed; pitch-preserving time-stretch is out of the MVP.
+
+Host-driven playback implements the same interface through `HostTransport`, adding `setTime` and `setDuration` so an editor can push its own transport time. Frame timestamps are only used for bounded interpolation between authoritative clock samples (never accumulated as transport time).
+
 ### Visual bar and content policy (D6, D7, D17)
 
 The viewer exists to show the general shape and timing of a mapping, not to play or render the game. Timing, lanes, colours, note types and readability matter. Exact glow, particles, shaders and stage recreations do not. Chunk 9 is therefore a readable default-look pass, not an open-ended visual accuracy project.
@@ -123,7 +132,6 @@ These do not block documentation or initial scaffolding, but should be settled b
 - Final package names, npm scope, custom element tag and site domain. The chart package name and scope are needed earlier than the viewer release so Generator can consume it after chunk 4b.
 - Exact public API names, options, controller methods and events, including whether `createViewer` returns synchronously and how readiness is reported.
 - Default difficulty selection, exact built-in control layout and keyboard bindings.
-- Pitch behaviour when playback speed changes. The simplest option lets pitch follow the playback rate.
 - Handling of multiple audio clips and clip transitions in the MVP parser and renderer.
 - Whether Generator consumes the chart package from a packed tarball or an early `0.x` npm release, and when that release is cut.
 - Whether and when zip or game-backup loading becomes a first-class input.
