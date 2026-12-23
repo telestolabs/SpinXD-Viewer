@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "spinxd-chart": "0.0.0",
     "spinxd-viewer": "0.0.0"
   }
 }

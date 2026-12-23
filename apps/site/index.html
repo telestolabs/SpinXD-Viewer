@@ -10,13 +10,35 @@
     <title>SpinXD Viewer</title>
   </head>
   <body>
-    <main class="shell">
-      <p class="eyebrow">Workspace scaffold</p>
-      <h1>SpinXD Viewer</h1>
-      <p class="lede">
-        An embeddable 3D previewer for Spin Rhythm XD charts. The preview player is not built yet.
-      </p>
-      <p class="status" data-testid="status">Loading workspace package...</p>
+    <main class="harness" data-testid="harness">
+      <header class="harness-header">
+        <h1>SpinXD Viewer</h1>
+        <p class="status" data-testid="status">Loading fixture...</p>
+      </header>
+      <section class="stage" data-testid="stage">
+        <canvas
+          class="scene-canvas"
+          data-testid="scene-canvas"
+          aria-label="3D chart preview"
+        ></canvas>
+        <div class="scene-error" data-testid="error" role="alert" hidden></div>
+      </section>
+      <footer class="controls" data-testid="controls">
+        <label class="time-label" for="scrub">
+          Time <output data-testid="current-time">0.00</output> s
+        </label>
+        <input
+          id="scrub"
+          class="scrub"
+          data-testid="scrub"
+          type="range"
+          min="0"
+          max="12"
+          step="0.01"
+          value="0"
+        />
+        <span class="total-time" data-testid="total-time">0.00 s</span>
+      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
