@@ -16,8 +16,8 @@ export const SCENE_LAYOUT = {
   cameraFov: 44,
   cameraPosition: [0, 3.4, 9.5],
   cameraLookAt: [0, 0.2, -6],
-  noteApproachTime: 2.2,
-  noteApproachDistance: 38,
+  noteApproachTime: 2,
+  noteApproachDistance: 20,
   noteHitZ: -2.5,
   maxPixelRatio: 2,
 } as const;
