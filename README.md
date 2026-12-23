@@ -5,7 +5,7 @@ An open-source, embeddable 3D previewer for Spin Rhythm XD charts that runs in t
 SpinXD Viewer plays a chart alongside its song and renders a game-style view of the highway, wheel and notes. The goal is a simple previewer that anyone can drop into a website, editor or community tool, in the same spirit as ArcViewer for Beat Saber.
 
 > [!NOTE]
-> SpinXD Viewer is in early development. The workspace scaffold, placeholder packages and a placeholder site are in place, but there is no usable viewer build, package or release yet. The API examples below show the intended shape, not something that exists today.
+> SpinXD Viewer is in early development. The workspace scaffold, chart package (Timeline, SRTB reader and writer), transport and clock, and a scrubbable scene harness are in place, but there is no public viewer build, embeddable API or release yet. The API examples below show the intended shape, not something that exists today.
 
 ## Planned features
 
@@ -96,7 +96,7 @@ npm test
 npm run test:e2e
 ```
 
-`npm run dev` starts the placeholder Vite site from `apps/site`. Before the first browser test run, install Chromium with `npx playwright install chromium`. `npm test` runs the Vitest unit suites, and `npm run test:e2e` runs the Playwright smoke test against the built workspace packages.
+`npm run dev` starts the Vite scene harness from `apps/site`, loading a committed synthetic Timeline fixture into the Three.js scene with a time scrubber. Before the first browser test run, install Chromium with `npx playwright install chromium`. `npm test` runs the Vitest unit suites (chart, validators, SRTB reader/writer, transport and scene layout), and `npm run test:e2e` runs the Playwright harness, deterministic scrub and resize checks against the built workspace packages.
 
 ## Documentation
 

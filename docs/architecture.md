@@ -76,6 +76,7 @@ Generator consumes the chart package before the viewer's 0.1.0 release. From chu
 ### Site app
 
 - Provides the standalone previewer experience: open local files, load from URLs and play.
+- During chunk 6 the app hosts a development scene harness loading a synthetic fixture Timeline with a scrub control; later chunks grow it into the public previewer and demo.
 - Uses original or CC0 demo content with provenance recorded in the repository.
 - Doubles as the manual test bed and public demo.
 - Is a static Vite and TypeScript app with no backend and no uploads.
@@ -143,13 +144,14 @@ The renderer must never branch on raw SRTB fields. If a chart cannot be represen
 
 ## Rendering
 
-- **Scene.** Three.js renders the perspective highway, wheel, notes, hold trails and beat bars. The target is a readable default-game-style gameplay layer, not a pixel-matched recreation of effects or stages.
+- **Scene.** Three.js stays behind the internal `scene/` boundary exposed as `createSceneRenderer`. The chunk 6 base scene has a perspective camera, an eight-lane highway with clean-room rails and dividers, a segmented wheel, fogged background and beat-driven flow rows; notes, trails and beat bars follow in chunks 7 and 8. The target is a readable default-game-style gameplay layer, not a pixel-matched recreation of effects or stages.
 - **Instancing and pooling.** Notes and trails are reused and drawn efficiently so dense charts and repeated seeks do not allocate wildly or stutter.
-- **Deterministic rendering.** Given the same Timeline, difficulty, viewport and time, the scene should look the same whether reached by playback or by a seek. This makes scrubbing, screenshots and tests reliable.
+- **Deterministic rendering.** Given the same Timeline, difficulty, viewport and time, the scene looks the same whether reached by playback or by a seek. The renderer updates scene state only from the supplied time and Timeline timing (`timeToBeat`) and renders on demand; there is no persistent animation loop or accumulated frame time yet. This makes scrubbing, screenshots and tests reliable.
+- **Resize and DPR.** `createSceneRenderer` sizes the canvas with `ResizeObserver` and window resize events, clamps the device pixel ratio to 2 by default and updates camera aspect, viewport and backing-store size together. `resize(width, height, dpr)` remains available for explicit deterministic sizing.
 - **Backdrop.** A lightweight original animated background sits behind the highway. Per-song stages, unlockable styles and advanced reactive scenes are outside the MVP.
 - **Themes later.** Colours, note materials and highway geometry should eventually be theme inputs rather than hard-coded branches, so future customisation does not touch timing or parsing. No public theming API is promised in the MVP.
 - **Frame loop.** Only one animation loop runs while visible and playing. It pauses when the player is offscreen or the document is hidden.
-- **No WebGL fallback in the MVP.** Browsers without WebGL receive a clear error instead of a broken canvas.
+- **No WebGL fallback in the MVP.** Browsers without WebGL receive a clear `SceneRendererError` instead of a broken canvas.
 
 ## Public API shape
 
@@ -239,5 +241,6 @@ viewer.destroy();
 - **Chart package:** unit tests for wrapper parsing, timing conversion, BPM and signature changes, note parsing, pairing, format 0 and format 2 reading, difficulty slot and active-flag preservation, writing format 2, and round trips. Fixture and tarball tests confirm the `.srtb` output and package exports. Committed fixtures are synthetic, original or permissively licensed; local SpinShare downloads are used privately for extra compatibility validation.
 - **Renderer and playback:** deterministic snapshots at fixed times and difficulties, plus unit tests for transport state, seeking and time mapping.
 - **Browser flows:** load from URLs, load from files, seek and scrub, switch difficulty mid-playback, change speed, adjust volume, keyboard controls and custom element registration.
+- **Scene harness:** unit tests cover pure layout, lane placement, flow-row beat mapping and viewport/DPR maths; Playwright tests cover fixture loading, scrub readout, deterministic canvas screenshots when returning to the same time, no frame-time accumulation and resize/backing-size updates.
 - **Packaging:** install packed tarballs into fresh plain and Vite projects before release rather than relying only on workspace links.
 - **Visual readability:** compare captured frames against reference captures of the default game look and adjust geometry, spacing and timing. Reference captures are not committed to the repository.
