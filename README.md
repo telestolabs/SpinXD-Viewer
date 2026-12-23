@@ -96,7 +96,7 @@ npm test
 npm run test:e2e
 ```
 
-`npm run dev` starts the Vite scene harness from `apps/site`, loading a committed synthetic Timeline fixture into the Three.js scene with a time scrubber. Before the first browser test run, install Chromium with `npx playwright install chromium`. `npm test` runs the Vitest unit suites (chart, validators, SRTB reader/writer, transport and scene layout), and `npm run test:e2e` runs the Playwright harness, deterministic scrub and resize checks against the built workspace packages.
+`npm run dev` starts the Vite scene harness from `apps/site`, loading a committed synthetic Timeline fixture into the Three.js scene with basic notes, a time scrubber and Play/Pause using a generated click track aligned to the fixture timing. Before the first browser test run, install Chromium with `npx playwright install chromium`. `npm test` runs the Vitest unit suites (chart, validators, SRTB reader/writer, transport, scene layout and note mapping), and `npm run test:e2e` runs the Playwright harness, audio playback, deterministic scrub and resize checks against the built workspace packages.
 
 ## Documentation
 

@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 6 is done. Chunk 7 is next.
+Chunk 7 is done. Chunk 8 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -25,10 +25,8 @@ Chunk 6 is done. Chunk 7 is next.
 | 4b | SRTB writer and round-trip | Done (2026-12-22) |
 | 5 | Transport and clock | Done (2026-12-23) |
 | 6 | Scene and time mapping | Done (2026-12-23) |
-| 7 | Basic notes | Planned (next) |
-| 6 | Scene and time mapping | Planned |
-| 7 | Basic notes | Planned |
-| 8 | Advanced notes | Planned |
+| 7 | Basic notes | Done (2026-12-23) |
+| 8 | Advanced notes | Planned (next) |
 | 9 | Default-look and readability pass | Planned |
 | 10 | Public API and built-in controls | Planned |
 | 11 | Standalone site and demo | Planned |
