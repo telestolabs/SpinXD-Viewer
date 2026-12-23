@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { SCENE_LAYOUT, calculateViewport, flowRowZ, laneCenterX } from "../../src/scene/layout";
+import {
+  SCENE_LAYOUT,
+  calculateViewport,
+  flowRowZ,
+  highwayCurveY,
+  laneCenterX,
+} from "../../src/scene/layout";
 
 describe("scene layout", () => {
   it("calculates viewport sizes with capped DPR", () => {
@@ -48,8 +54,8 @@ describe("scene layout", () => {
     const count = SCENE_LAYOUT.highwayLaneCount;
     const width = SCENE_LAYOUT.highwayWidth;
     expect(laneCenterX(0)).toBeCloseTo(-width / 2 + width / count / 2, 9);
-    expect(laneCenterX(0)).toBeCloseTo(-2.1, 9);
-    expect(laneCenterX(count - 1)).toBeCloseTo(2.1, 9);
+    expect(laneCenterX(0)).toBeCloseTo(-width / 2 + width / count / 2, 9);
+    expect(laneCenterX(count - 1)).toBeCloseTo(width / 2 - width / count / 2, 9);
     expect(laneCenterX(3) + laneCenterX(count - 4)).toBeCloseTo(0, 9);
     expect(laneCenterX(0, 4, 4)).toBeCloseTo(-1.5, 9);
     expect(laneCenterX(3, 4, 4)).toBeCloseTo(1.5, 9);
@@ -86,5 +92,15 @@ describe("scene layout", () => {
     expect(() => flowRowZ(0, -1)).toThrow(RangeError);
     expect(() => flowRowZ(0, 0, 0)).toThrow(RangeError);
     expect(() => flowRowZ(0, 0, 4, 1, 1)).toThrow(RangeError);
+  });
+
+  it("curves the highway cross-section like the wheel top", () => {
+    expect(highwayCurveY(0)).toBe(0);
+    expect(highwayCurveY(1.8)).toBeLessThan(0);
+    expect(highwayCurveY(1.8)).toBeCloseTo(highwayCurveY(-1.8), 9);
+    expect(highwayCurveY(1, 5)).toBeCloseTo(Math.sqrt(24) - 5, 9);
+    expect(() => highwayCurveY(Number.NaN)).toThrow(RangeError);
+    expect(() => highwayCurveY(0, 0)).toThrow(RangeError);
+    expect(() => highwayCurveY(7)).toThrow(RangeError);
   });
 });

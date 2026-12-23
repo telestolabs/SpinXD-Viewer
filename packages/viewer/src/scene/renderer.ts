@@ -1,9 +1,11 @@
 import {
   ACESFilmicToneMapping,
   BoxGeometry,
-  CircleGeometry,
+  BufferGeometry,
   Color,
   DirectionalLight,
+  DoubleSide,
+  Float32BufferAttribute,
   FogExp2,
   Group,
   HemisphereLight,
@@ -12,17 +14,21 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
-  RingGeometry,
   Scene,
   SRGBColorSpace,
-  TorusGeometry,
   WebGLRenderer,
 } from "three";
-import type { BufferGeometry, Material, Object3D } from "three";
+import type { Material, Object3D } from "three";
 
 import { timeToBeat, type Timeline } from "spinxd-chart";
 
-import { SCENE_LAYOUT, calculateViewport, flowRowZ, type SceneViewport } from "./layout.js";
+import {
+  SCENE_LAYOUT,
+  calculateViewport,
+  flowRowZ,
+  highwayCurveY,
+  type SceneViewport,
+} from "./layout.js";
 
 export class SceneRendererError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -50,6 +56,64 @@ export interface SceneRenderer {
 
 const isFiniteNumber = (value: number): boolean =>
   typeof value === "number" && Number.isFinite(value);
+
+const createArcBandGeometry = (
+  innerRadius: number,
+  outerRadius: number,
+  startAngle: number,
+  endAngle: number,
+  steps = 12,
+): BufferGeometry => {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const angle = startAngle + ((endAngle - startAngle) * step) / steps;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    positions.push(sin * outerRadius, cos * outerRadius, 0);
+    positions.push(sin * innerRadius, cos * innerRadius, 0);
+  }
+  for (let step = 0; step < steps; step += 1) {
+    const outer = step * 2;
+    const inner = outer + 1;
+    const nextOuter = outer + 2;
+    const nextInner = outer + 3;
+    indices.push(outer, inner, nextOuter, inner, nextInner, nextOuter);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  return geometry;
+};
+
+const createCurvedStripGeometry = (
+  width: number,
+  depth: number,
+  radius: number,
+  lift: number,
+  across = 24,
+): BufferGeometry => {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let index = 0; index <= across; index += 1) {
+    const x = -width / 2 + (index * width) / across;
+    const y = highwayCurveY(x, radius) + lift;
+    positions.push(x, y, depth / 2);
+    positions.push(x, y, -depth / 2);
+  }
+  for (let index = 0; index < across; index += 1) {
+    const near = index * 2;
+    const far = near + 1;
+    const nextNear = near + 2;
+    const nextFar = near + 3;
+    indices.push(near, nextNear, far, far, nextNear, nextFar);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+};
 
 const getDevicePixelRatio = (): number =>
   typeof window !== "undefined" && typeof window.devicePixelRatio === "number"
@@ -96,7 +160,7 @@ class ThreeSceneRenderer implements SceneRenderer {
 
     this.scene = new Scene();
     this.scene.background = new Color("#050813");
-    this.scene.fog = new FogExp2("#050813", 0.022);
+    this.scene.fog = new FogExp2("#050813", 0.016);
 
     const [cameraX, cameraY, cameraZ] = SCENE_LAYOUT.cameraPosition;
     this.camera = new PerspectiveCamera(SCENE_LAYOUT.cameraFov, 16 / 9, 0.1, 100);
@@ -227,7 +291,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     for (let index = 0; index < this.flowRows.length; index += 1) {
       const row = this.flowRows[index];
       if (row) {
-        row.position.z = flowRowZ(beat, index, this.flowRows.length);
+        row.position.z = flowRowZ(beat, index, this.flowRows.length) - SCENE_LAYOUT.highwayNearZ;
       }
     }
   }
@@ -273,155 +337,240 @@ class ThreeSceneRenderer implements SceneRenderer {
         metalness: 0,
       }),
     );
-    const floor = this.addMesh(this.scene, new PlaneGeometry(70, 70), floorMaterial);
+    const floor = this.addMesh(this.scene, new PlaneGeometry(200, 200), floorMaterial);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, -0.24, -6);
+    floor.position.set(0, -1, -40);
   }
 
   private buildHighway(): void {
     const group = new Group();
+    group.position.set(0, 0, SCENE_LAYOUT.highwayNearZ);
+    group.rotation.x = SCENE_LAYOUT.highwayPitch;
     this.scene.add(group);
 
     const { highwayFarZ, highwayNearZ, highwayWidth, highwayLaneCount } = SCENE_LAYOUT;
     const length = highwayNearZ - highwayFarZ;
-    const midZ = (highwayNearZ + highwayFarZ) / 2;
+    const midZ = -length / 2;
+    const curveRadius = SCENE_LAYOUT.highwayCurveRadius;
 
     const slabMaterial = this.trackMaterial(
       new MeshStandardMaterial({
-        color: "#151b35",
-        roughness: 0.8,
-        metalness: 0.2,
+        color: "#0b1024",
+        roughness: 0.78,
+        metalness: 0.25,
+        side: DoubleSide,
       }),
     );
-    const slab = this.addMesh(group, new BoxGeometry(highwayWidth, 0.14, length), slabMaterial);
-    slab.position.set(0, -0.07, midZ);
+    const slab = this.addMesh(
+      group,
+      createCurvedStripGeometry(highwayWidth, length, curveRadius, 0, 28),
+      slabMaterial,
+    );
+    slab.position.set(0, 0, midZ);
 
     const railMaterial = this.trackMaterial(
       new MeshStandardMaterial({
-        color: "#31458f",
-        emissive: "#14235c",
-        emissiveIntensity: 0.8,
-        roughness: 0.45,
-        metalness: 0.25,
+        color: "#d7e6ff",
+        emissive: "#7ea6ff",
+        emissiveIntensity: 0.75,
+        roughness: 0.38,
+        metalness: 0.35,
+      }),
+    );
+    const neonRailMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#69f7cf",
+        transparent: true,
+        opacity: 0.78,
       }),
     );
     for (const side of [-1, 1]) {
+      const railX = side * (highwayWidth / 2 + 0.07);
       const rail = this.addMesh(group, new BoxGeometry(0.09, 0.11, length), railMaterial);
-      rail.position.set(side * (highwayWidth / 2 + 0.07), 0.05, midZ);
+      rail.position.set(railX, highwayCurveY(railX, curveRadius) + 0.05, midZ);
+
+      const neonX = side * (highwayWidth / 2 + 0.16);
+      const neon = this.addMesh(
+        group,
+        new BoxGeometry(0.035, 0.035, length - 1.2),
+        neonRailMaterial,
+      );
+      neon.position.set(neonX, highwayCurveY(neonX, curveRadius) + 0.09, midZ);
     }
 
     const dividerMaterial = this.trackMaterial(
       new MeshBasicMaterial({
-        color: "#2c3b75",
+        color: "#33488b",
         transparent: true,
-        opacity: 0.7,
+        opacity: 0.44,
       }),
     );
     for (let lane = 1; lane < highwayLaneCount; lane += 1) {
       const x = -highwayWidth / 2 + (lane * highwayWidth) / highwayLaneCount;
       const divider = this.addMesh(
         group,
-        new BoxGeometry(0.028, 0.018, length - 0.4),
+        new BoxGeometry(0.022, 0.014, length - 0.4),
         dividerMaterial,
       );
-      divider.position.set(x, 0.015, midZ);
+      divider.position.set(x, highwayCurveY(x, curveRadius) + 0.012, midZ);
     }
 
     const flowMaterial = this.trackMaterial(
       new MeshBasicMaterial({
-        color: "#7394ff",
+        color: "#6d95ff",
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.24,
+        side: DoubleSide,
+      }),
+    );
+    const accentFlowMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#79f7d2",
+        transparent: true,
+        opacity: 0.42,
+        side: DoubleSide,
       }),
     );
     for (let index = 0; index < SCENE_LAYOUT.flowRowCount; index += 1) {
+      const accent = index % 4 === 0;
       const row = this.addMesh(
         group,
-        new BoxGeometry(highwayWidth * 0.94, 0.02, 0.065),
-        flowMaterial,
+        createCurvedStripGeometry(
+          highwayWidth * 0.94,
+          accent ? 0.08 : 0.045,
+          curveRadius,
+          0.028,
+          28,
+        ),
+        accent ? accentFlowMaterial : flowMaterial,
       );
-      row.position.set(0, 0.028, SCENE_LAYOUT.highwayFarZ);
+      row.position.set(0, 0, -length);
       this.flowRows.push(row);
     }
   }
 
   private buildWheel(): void {
     const group = new Group();
-    group.position.set(0, 0.06, SCENE_LAYOUT.wheelCenterZ);
-    group.rotation.x = -Math.PI / 2;
+    group.position.set(0, SCENE_LAYOUT.wheelCenterY, SCENE_LAYOUT.wheelCenterZ);
     this.scene.add(group);
 
-    const segmentCount = 8;
-    const gap = 0.06;
-    const segmentLength = (Math.PI * 2) / segmentCount - gap;
+    const halfAngle = SCENE_LAYOUT.wheelArcHalfAngle;
+    const segmentInner = SCENE_LAYOUT.wheelSegmentInnerRadius;
+    const segmentOuter = SCENE_LAYOUT.wheelSegmentOuterRadius;
+    const casingOuter = SCENE_LAYOUT.wheelCasingOuterRadius;
+    const casingInner = SCENE_LAYOUT.wheelCasingInnerRadius;
 
+    const casingMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#070c1c",
+        side: DoubleSide,
+      }),
+    );
+    const casing = this.addMesh(
+      group,
+      createArcBandGeometry(casingInner, casingOuter, -halfAngle, halfAngle, 28),
+      casingMaterial,
+    );
+    casing.position.z = -0.05;
+
+    const rimMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#0c132a",
+        side: DoubleSide,
+      }),
+    );
+    const rim = this.addMesh(
+      group,
+      createArcBandGeometry(casingInner + 0.09, segmentInner - 0.09, -halfAngle, halfAngle, 24),
+      rimMaterial,
+    );
+    rim.position.z = 0.0;
+
+    const lowerTrimMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#9fb3e3",
+        side: DoubleSide,
+      }),
+    );
+    const lowerTrim = this.addMesh(
+      group,
+      createArcBandGeometry(casingInner, casingInner + 0.07, -halfAngle, halfAngle, 24),
+      lowerTrimMaterial,
+    );
+    lowerTrim.position.z = 0.01;
+
+    const outerGlowMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#7ef7d4",
+        side: DoubleSide,
+      }),
+    );
+    const outerGlow = this.addMesh(
+      group,
+      createArcBandGeometry(casingOuter, casingOuter + 0.045, -halfAngle, halfAngle, 24),
+      outerGlowMaterial,
+    );
+    outerGlow.position.z = -0.02;
+
+    const segmentCount = 5;
+    const gap = 0.028;
+    const totalAngle = halfAngle * 2 - 0.05;
+    const segmentAngle = (totalAngle - gap * (segmentCount - 1)) / segmentCount;
+    const segmentColors = ["#2f9dff", "#ff4d82", "#2f9dff", "#ff4d82", "#2f9dff"];
     for (let index = 0; index < segmentCount; index += 1) {
-      const color = index % 2 === 0 ? "#2f8cff" : "#ff416c";
+      const start = -halfAngle + 0.025 + index * (segmentAngle + gap);
       const material = this.trackMaterial(
-        new MeshStandardMaterial({
-          color,
-          emissive: color,
-          emissiveIntensity: 0.38,
-          roughness: 0.35,
-          metalness: 0.15,
+        new MeshBasicMaterial({
+          color: segmentColors[index] ?? "#2f9dff",
+          side: DoubleSide,
         }),
       );
       const segment = this.addMesh(
         group,
-        new RingGeometry(
-          SCENE_LAYOUT.wheelInnerRadius,
-          SCENE_LAYOUT.wheelOuterRadius,
-          16,
-          1,
-          index * ((Math.PI * 2) / segmentCount) + gap / 2,
-          segmentLength,
-        ),
+        createArcBandGeometry(segmentInner, segmentOuter, start, start + segmentAngle, 12),
         material,
       );
       segment.position.z = 0.02;
     }
 
-    const hubMaterial = this.trackMaterial(
-      new MeshStandardMaterial({
-        color: "#0b1126",
-        roughness: 0.7,
-        metalness: 0.1,
+    const segmentBorderMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#eaf4ff",
+        transparent: true,
+        opacity: 0.86,
+        side: DoubleSide,
       }),
     );
-    const hub = this.addMesh(
+    const innerBorder = this.addMesh(
       group,
-      new CircleGeometry(SCENE_LAYOUT.wheelInnerRadius, 48),
-      hubMaterial,
+      createArcBandGeometry(segmentInner - 0.06, segmentInner - 0.01, -halfAngle, halfAngle, 24),
+      segmentBorderMaterial,
     );
-    hub.position.z = 0.012;
+    innerBorder.position.z = 0.03;
+    const outerBorder = this.addMesh(
+      group,
+      createArcBandGeometry(segmentOuter + 0.01, segmentOuter + 0.05, -halfAngle, halfAngle, 24),
+      segmentBorderMaterial,
+    );
+    outerBorder.position.z = 0.03;
 
-    const ringMaterial = this.trackMaterial(
-      new MeshStandardMaterial({
-        color: "#c6d6ff",
-        emissive: "#4d6dff",
-        emissiveIntensity: 0.55,
-        roughness: 0.3,
-        metalness: 0.3,
+    const tickMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#d7e4ff",
       }),
     );
-    const outerRing = this.addMesh(
-      group,
-      new TorusGeometry(SCENE_LAYOUT.wheelOuterRadius + 0.03, 0.05, 8, 64),
-      ringMaterial,
-    );
-    outerRing.position.z = 0.03;
-    const innerRing = this.addMesh(
-      group,
-      new TorusGeometry(SCENE_LAYOUT.wheelInnerRadius - 0.03, 0.03, 8, 48),
-      ringMaterial,
-    );
-    innerRing.position.z = 0.03;
-    const hubRing = this.addMesh(
-      group,
-      new TorusGeometry(SCENE_LAYOUT.wheelHubRadius, 0.025, 8, 32),
-      ringMaterial,
-    );
-    hubRing.position.z = 0.03;
+    const tickCount = 15;
+    for (let index = 0; index < tickCount; index += 1) {
+      const angle = -halfAngle * 0.86 + (index * halfAngle * 1.72) / (tickCount - 1);
+      const tick = this.addMesh(
+        group,
+        new BoxGeometry(index === Math.floor(tickCount / 2) ? 0.05 : 0.032, 0.12, 0.01),
+        tickMaterial,
+      );
+      const radius = segmentInner - 0.18;
+      tick.position.set(Math.sin(angle) * radius, Math.cos(angle) * radius, 0.025);
+      tick.rotation.z = -angle;
+    }
   }
 }
 

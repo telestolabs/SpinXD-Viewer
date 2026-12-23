@@ -1,16 +1,21 @@
 export const SCENE_LAYOUT = {
-  highwayFarZ: -18,
+  highwayFarZ: -72,
   highwayNearZ: 2.4,
-  highwayWidth: 4.8,
+  highwayWidth: 3.8,
+  highwayPitch: 0.09,
+  highwayCurveRadius: 6.8,
   highwayLaneCount: 8,
-  flowRowCount: 16,
-  wheelCenterZ: 1.1,
-  wheelOuterRadius: 1.32,
-  wheelInnerRadius: 0.82,
-  wheelHubRadius: 0.62,
-  cameraFov: 52,
-  cameraPosition: [0, 3.5, 6.8],
-  cameraLookAt: [0, 0, -4],
+  flowRowCount: 32,
+  wheelCenterY: -1.51,
+  wheelCenterZ: 5.4,
+  wheelArcHalfAngle: 0.5,
+  wheelSegmentInnerRadius: 2.97,
+  wheelSegmentOuterRadius: 3.27,
+  wheelCasingInnerRadius: 2.61,
+  wheelCasingOuterRadius: 3.39,
+  cameraFov: 44,
+  cameraPosition: [0, 3.4, 9.5],
+  cameraLookAt: [0, 0.2, -6],
   maxPixelRatio: 2,
 } as const;
 
@@ -102,4 +107,19 @@ export const flowRowZ = (
   const span = nearZ - farZ;
   const wrapped = (((rowIndex + beat) % rowCount) + rowCount) % rowCount;
   return farZ + (wrapped / rowCount) * span;
+};
+
+export const highwayCurveY = (
+  x: number,
+  radius: number = SCENE_LAYOUT.highwayCurveRadius,
+): number => {
+  assertFinite(x, "x");
+  assertFinite(radius, "radius");
+  if (radius <= 0) {
+    throw new RangeError("radius must be greater than 0");
+  }
+  if (Math.abs(x) > radius) {
+    throw new RangeError("x must be within the curve radius");
+  }
+  return Math.sqrt(radius * radius - x * x) - radius;
 };
