@@ -114,7 +114,7 @@ describe("basicNotesAt", () => {
         duration: 0,
       },
       match({ time: 3, visible: false }),
-      match({ time: 10 }),
+      match({ time: 20 }),
     ];
 
     const placements = basicNotesAt(notes, 1.5);
@@ -158,12 +158,22 @@ describe("basicNotesAt", () => {
     if (!difficulty) throw new Error("missing active difficulty");
 
     const atTwo = basicNotesAt(difficulty.notes, 2);
-    expect(atTwo.map((note) => [note.kind, note.time])).toEqual([["beat", 2.25]]);
+    expect(atTwo.map((note) => [note.kind, note.time])).toEqual([
+      ["beat", 2.25],
+      ["tap", 4.25],
+      ["match", 4.65],
+      ["beat", 7.45],
+      ["tap", 7.87857],
+      ["match", 8.30714],
+    ]);
 
     const atFour = basicNotesAt(difficulty.notes, 4.25);
     expect(atFour.map((note) => [note.kind, note.time])).toEqual([
       ["tap", 4.25],
       ["match", 4.65],
+      ["beat", 7.45],
+      ["tap", 7.87857],
+      ["match", 8.30714],
     ]);
 
     expect(basicNotesAt(difficulty.notes, 6.5).map((note) => [note.kind, note.time])).toEqual([
