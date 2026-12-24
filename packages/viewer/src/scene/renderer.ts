@@ -94,8 +94,8 @@ const BEAT_BAR_COLOR = "#8dff3a";
 const HOLD_TRAIL_BAR_WIDTH = 0.9;
 const HOLD_TRAIL_BOTTOM_LIFT = 0.02;
 const HOLD_TRAIL_TOP_LIFT = 0.095;
-const HOLD_CAP_HEIGHT = 0.12;
-const HOLD_CAP_CENTER_LIFT = HOLD_TRAIL_BOTTOM_LIFT + HOLD_CAP_HEIGHT / 2;
+const HOLD_TRAIL_FADE_MAX_TIME = 0.35;
+const HOLD_TRAIL_FADE_FRACTION = 0.45;
 const HOLD_RELEASE_HEIGHT = 0.07;
 const HOLD_RELEASE_BOTTOM_LIFT = HOLD_TRAIL_TOP_LIFT + 0.004;
 const HOLD_RELEASE_CENTER_LIFT = HOLD_RELEASE_BOTTOM_LIFT + HOLD_RELEASE_HEIGHT / 2;
@@ -433,22 +433,6 @@ const createTrailMaterial = (opacity = 1): MeshStandardMaterial => {
   });
 };
 
-const createHoldEndCapGeometry = (): BufferGeometry => {
-  const shape = createRoundedRectShape(HOLD_TRAIL_BAR_WIDTH - 0.04, 0.26, 0.09);
-  const geometry = new ExtrudeGeometry(shape, {
-    depth: HOLD_CAP_HEIGHT - 0.044,
-    bevelEnabled: true,
-    bevelSegments: 2,
-    steps: 1,
-    bevelSize: 0.018,
-    bevelThickness: 0.022,
-    curveSegments: 8,
-  });
-  geometry.rotateX(-Math.PI / 2);
-  geometry.center();
-  return geometry;
-};
-
 const createHoldReleaseChevronShape = (
   width: number,
   bandDepth: number,
@@ -471,9 +455,9 @@ const createHoldReleaseChevronShape = (
 
 const createHoldReleaseGeometry = (): BufferGeometry => {
   const width = HOLD_TRAIL_BAR_WIDTH * 0.86;
-  const bandDepth = 0.34;
-  const thickness = 0.11;
-  const spacing = 0.42;
+  const bandDepth = 0.32;
+  const thickness = 0.095;
+  const spacing = 0.36;
   const shapes = [
     createHoldReleaseChevronShape(width, bandDepth, thickness, -spacing / 2),
     createHoldReleaseChevronShape(width, bandDepth, thickness, spacing / 2),
@@ -488,7 +472,15 @@ const createHoldReleaseGeometry = (): BufferGeometry => {
     curveSegments: 4,
   });
   geometry.rotateX(-Math.PI / 2);
-  geometry.center();
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
+  if (bounds) {
+    geometry.translate(
+      -(bounds.min.x + bounds.max.x) / 2,
+      -(bounds.min.y + bounds.max.y) / 2,
+      -bounds.min.z,
+    );
+  }
   return geometry;
 };
 
@@ -560,7 +552,6 @@ class ThreeSceneRenderer implements SceneRenderer {
   private readonly holdTrailBuffer: DynamicGeometryBuffer;
   private readonly holdTrailMesh: Mesh;
   private readonly holdStarts: InstancedMesh;
-  private readonly holdEnds: InstancedMesh;
   private readonly holdReleases: InstancedMesh;
   private readonly zoneBuffer: DynamicGeometryBuffer;
   private readonly zoneMesh: Mesh;
@@ -642,7 +633,6 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.holdTrailMesh.frustumCulled = false;
     this.holdTrailMesh.renderOrder = 1;
     this.holdStarts = this.createNoteInstances(createTapGeometry(), createNoteBodyMaterial());
-    this.holdEnds = this.createNoteInstances(createHoldEndCapGeometry(), createNoteBodyMaterial());
     this.holdReleases = this.createNoteInstances(
       createHoldReleaseGeometry(),
       new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, toneMapped: false }),
@@ -908,13 +898,16 @@ class ThreeSceneRenderer implements SceneRenderer {
   private updateHolds(placements: readonly AdvancedPlacement[]): void {
     this.holdTrailBuffer.reset();
     let startCount = 0;
-    let endCount = 0;
     let releaseCount = 0;
 
     for (const placement of placements) {
       if (placement.kind !== "hold") continue;
+      const holdDuration = Math.max(0, placement.end.time - placement.start.time);
+      const fadeTime = placement.release
+        ? 0
+        : Math.min(HOLD_TRAIL_FADE_MAX_TIME, holdDuration * HOLD_TRAIL_FADE_FRACTION);
       for (const segment of placement.segments) {
-        this.appendHoldSegment(segment);
+        this.appendHoldSegment(segment, placement.end.time, fadeTime);
       }
       if (placement.startVisible && startCount < NOTE_INSTANCE_CAPACITY) {
         this.setLaneInstance(
@@ -927,36 +920,21 @@ class ThreeSceneRenderer implements SceneRenderer {
         );
         startCount += 1;
       }
-      if (placement.endVisible) {
-        if (placement.release) {
-          if (releaseCount < NOTE_INSTANCE_CAPACITY) {
-            this.setLaneInstance(
-              this.holdReleases,
-              releaseCount,
-              placement.end.laneX,
-              placement.end.localZ,
-              HOLD_RELEASE_COLORS[placement.end.color],
-              HOLD_RELEASE_CENTER_LIFT,
-            );
-            releaseCount += 1;
-          }
-        } else if (endCount < NOTE_INSTANCE_CAPACITY) {
-          this.setLaneInstance(
-            this.holdEnds,
-            endCount,
-            placement.end.laneX,
-            placement.end.localZ,
-            NOTE_COLORS[placement.end.color],
-            HOLD_CAP_CENTER_LIFT,
-          );
-          endCount += 1;
-        }
+      if (placement.endVisible && placement.release && releaseCount < NOTE_INSTANCE_CAPACITY) {
+        this.setLaneInstance(
+          this.holdReleases,
+          releaseCount,
+          placement.end.laneX,
+          placement.end.localZ,
+          HOLD_RELEASE_COLORS[placement.end.color],
+          HOLD_RELEASE_CENTER_LIFT,
+        );
+        releaseCount += 1;
       }
     }
 
     this.holdTrailBuffer.commit();
     this.commitNoteInstances(this.holdStarts, startCount);
-    this.commitNoteInstances(this.holdEnds, endCount);
     this.commitNoteInstances(this.holdReleases, releaseCount);
   }
 
@@ -980,7 +958,11 @@ class ThreeSceneRenderer implements SceneRenderer {
     mesh.setColorAt(index, this.tempColor);
   }
 
-  private appendHoldSegment(segment: HoldSegmentPlacement): void {
+  private appendHoldSegment(
+    segment: HoldSegmentPlacement,
+    fadeEndTime: number,
+    fadeTime: number,
+  ): void {
     const [r, g, b] = NOTE_COLOR_RGB[segment.color];
     const sideShade = 0.82;
     const sr = r * sideShade;
@@ -1008,8 +990,18 @@ class ThreeSceneRenderer implements SceneRenderer {
       sideRB: number;
     }
 
+    const anchorTime = segment.start.time;
     const createSample = (progress: number): RibbonSample => {
       const sample = sampleHoldSegment(segment, progress);
+      const eventTime = anchorTime + span * progress;
+      let alpha = 1;
+      if (fadeTime > 0) {
+        const remaining = fadeEndTime - eventTime;
+        if (remaining < fadeTime) {
+          const fadeProgress = Math.min(1, Math.max(0, 1 - remaining / fadeTime));
+          alpha = 1 - fadeProgress * fadeProgress * (3 - 2 * fadeProgress);
+        }
+      }
       const leftX = sample.x - halfWidth;
       const centerX = sample.x;
       const rightX = sample.x + halfWidth;
@@ -1030,6 +1022,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         r,
         g,
         b,
+        alpha,
       );
       const topC = this.holdTrailBuffer.addVertex(
         centerX,
@@ -1041,6 +1034,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         r,
         g,
         b,
+        alpha,
       );
       const topR = this.holdTrailBuffer.addVertex(
         rightX,
@@ -1052,6 +1046,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         r,
         g,
         b,
+        alpha,
       );
       const sideLT = this.holdTrailBuffer.addVertex(
         leftX,
@@ -1063,6 +1058,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         sr,
         sg,
         sb,
+        alpha,
       );
       const sideLB = this.holdTrailBuffer.addVertex(
         leftX,
@@ -1074,6 +1070,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         sr,
         sg,
         sb,
+        alpha,
       );
       const sideRT = this.holdTrailBuffer.addVertex(
         rightX,
@@ -1085,6 +1082,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         sr,
         sg,
         sb,
+        alpha,
       );
       const sideRB = this.holdTrailBuffer.addVertex(
         rightX,
@@ -1096,6 +1094,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         sr,
         sg,
         sb,
+        alpha,
       );
       return { topL, topC, topR, sideLT, sideLB, sideRT, sideRB };
     };

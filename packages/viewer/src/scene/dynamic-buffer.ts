@@ -31,7 +31,7 @@ export class DynamicGeometryBuffer {
     this.maxIndices = limits.maxIndices;
     this.positions = new Float32Array(limits.maxVertices * 3);
     this.normals = new Float32Array(limits.maxVertices * 3);
-    this.colors = new Float32Array(limits.maxVertices * 3);
+    this.colors = new Float32Array(limits.maxVertices * 4);
     this.indices =
       limits.maxVertices > 65535
         ? new Uint32Array(limits.maxIndices)
@@ -41,7 +41,7 @@ export class DynamicGeometryBuffer {
     this.positionAttribute.setUsage(DynamicDrawUsage);
     this.normalAttribute = new BufferAttribute(this.normals, 3);
     this.normalAttribute.setUsage(DynamicDrawUsage);
-    this.colorAttribute = new BufferAttribute(this.colors, 3);
+    this.colorAttribute = new BufferAttribute(this.colors, 4);
     this.colorAttribute.setUsage(DynamicDrawUsage);
     this.indexAttribute = new BufferAttribute(this.indices, 1);
     this.indexAttribute.setUsage(DynamicDrawUsage);
@@ -68,6 +68,7 @@ export class DynamicGeometryBuffer {
     r: number,
     g: number,
     b: number,
+    a = 1,
   ): number {
     if (this.vertexCount >= this.maxVertices) {
       throw new RangeError("dynamic geometry vertex capacity exceeded");
@@ -80,9 +81,11 @@ export class DynamicGeometryBuffer {
     this.normals[offset] = nx;
     this.normals[offset + 1] = ny;
     this.normals[offset + 2] = nz;
-    this.colors[offset] = r;
-    this.colors[offset + 1] = g;
-    this.colors[offset + 2] = b;
+    const colorOffset = index * 4;
+    this.colors[colorOffset] = r;
+    this.colors[colorOffset + 1] = g;
+    this.colors[colorOffset + 2] = b;
+    this.colors[colorOffset + 3] = a;
     this.vertexCount += 1;
     return index;
   }

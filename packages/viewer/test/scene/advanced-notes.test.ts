@@ -65,12 +65,12 @@ describe("hold curves", () => {
       expect(easeHoldCurve(curve, -1)).toBeCloseTo(0, 9);
       expect(easeHoldCurve(curve, 2)).toBeCloseTo(1, 9);
     }
-    expect(easeHoldCurve("default", 0.25)).toBeCloseTo(0.1464466094, 9);
-    expect(easeHoldCurve("cosine", 0.25)).toBeCloseTo(0.1464466094, 9);
-    expect(easeHoldCurve("curve-out", 0.25)).toBeCloseTo(0.0625, 9);
-    expect(easeHoldCurve("curve-in", 0.25)).toBeCloseTo(0.4375, 9);
+    expect(easeHoldCurve("default", 0.25)).toBeCloseTo(1 - Math.cos(Math.PI / 8), 9);
+    expect(easeHoldCurve("cosine", 0.25)).toBeCloseTo(1 - Math.cos(Math.PI / 8), 9);
+    expect(easeHoldCurve("curve-out", 0.25)).toBeCloseTo(Math.pow(0.25, 2.4), 9);
+    expect(easeHoldCurve("curve-in", 0.25)).toBeCloseTo(Math.pow(0.25, 1 / 2.4), 9);
     expect(easeHoldCurve("linear", 0.25)).toBeCloseTo(0.25, 9);
-    expect(easeHoldCurve("angular", 0.25)).toBeCloseTo(0.00390625, 9);
+    expect(easeHoldCurve("angular", 0.25)).toBeCloseTo(Math.pow(0.25, 8), 9);
 
     expect(() => easeHoldCurve("curve-in", Number.NaN)).toThrow(RangeError);
     expect(() => easeHoldCurve("bogus" as "linear", 0.5)).toThrow(RangeError);
@@ -81,7 +81,7 @@ describe("hold curves", () => {
     expect(sampleHoldSegment(segment(), 1)).toEqual({ x: -1, localZ: -10 });
     expect(sampleHoldSegment(segment(), 0.5)).toEqual({ x: 0, localZ: -5 });
     expect(sampleHoldSegment(segment({ curve: "curve-in" }), 0.5)).toEqual({
-      x: -0.5,
+      x: 1 - 2 * Math.pow(0.5, 1 / 2.4),
       localZ: -5,
     });
     expect(sampleHoldSegment(segment(), -1)).toEqual({ x: 1, localZ: 0 });

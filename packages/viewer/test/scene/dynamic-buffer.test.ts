@@ -21,6 +21,8 @@ describe("DynamicGeometryBuffer", () => {
     expect(positions.getY(2)).toBe(8);
     expect(positions.getZ(3)).toBe(12);
     expect(buffer.geometry.getIndex()?.count).toBe(6);
+    expect(buffer.geometry.getAttribute("color").itemSize).toBe(4);
+    expect(buffer.geometry.getAttribute("color").getW(0)).toBe(1);
 
     buffer.reset();
     buffer.commit();

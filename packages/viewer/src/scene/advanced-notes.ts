@@ -121,14 +121,14 @@ export const easeHoldCurve = (curve: TimelineHoldCurve, progress: number): numbe
     case "linear":
       return t;
     case "curve-out":
-      return t * t;
+      return Math.pow(t, 2.4);
     case "curve-in":
-      return 1 - (1 - t) * (1 - t);
+      return Math.pow(t, 1 / 2.4);
     case "angular":
-      return t * t * t * t;
+      return Math.pow(t, 8);
     case "default":
     case "cosine":
-      return 0.5 - 0.5 * Math.cos(Math.PI * t);
+      return 1 - Math.cos((Math.PI / 2) * t);
   }
 };
 
