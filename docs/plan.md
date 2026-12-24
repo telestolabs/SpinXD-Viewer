@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 7 is done. Chunk 8 is next.
+Chunk 8 is done. Chunk 9 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Chunk 7 is done. Chunk 8 is next.
 | 5 | Transport and clock | Done (2026-12-23) |
 | 6 | Scene and time mapping | Done (2026-12-23) |
 | 7 | Basic notes | Done (2026-12-23) |
-| 8 | Advanced notes | Planned (next) |
+| 8 | Advanced notes | Done (2026-12-24) |
 | 9 | Default-look and readability pass | Planned |
 | 10 | Public API and built-in controls | Planned |
 | 11 | Standalone site and demo | Planned |
