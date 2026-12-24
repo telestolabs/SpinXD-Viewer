@@ -52,6 +52,7 @@ import {
   type AdvancedPlacement,
   type HoldPlacement,
   type HoldSegmentPlacement,
+  type ZonePlacement,
 } from "./advanced-notes.js";
 import { DynamicGeometryBuffer } from "./dynamic-buffer.js";
 import { basicNotesAt } from "./notes.js";
@@ -95,12 +96,31 @@ const HOLD_TRAIL_BOTTOM_LIFT = 0.025;
 const HOLD_TRAIL_TOP_LIFT = 0.13;
 const HOLD_CAP_HEIGHT = 0.105;
 const HOLD_CAP_CENTER_LIFT = HOLD_TRAIL_BOTTOM_LIFT + HOLD_CAP_HEIGHT / 2;
+const ZONE_BAND_TOP_LIFT = 0.048;
+const ZONE_ARROW_LIFT = 0.014;
+const ZONE_BAND_WIDTH_FACTOR = 0.94;
+const ZONE_CELL_COUNT = 5;
+const ZONE_COLORS = {
+  spinLeft: "#55f7d2",
+  spinRight: "#b07cff",
+  scratch: "#ffb454",
+} as const;
 const NOTE_COLOR_RGB: Record<TimelineNoteColor, readonly [number, number, number]> = (() => {
   const blue = new Color(NOTE_COLORS.blue);
   const red = new Color(NOTE_COLORS.red);
   return {
     blue: [blue.r, blue.g, blue.b],
     red: [red.r, red.g, red.b],
+  };
+})();
+const ZONE_COLOR_RGB: Record<keyof typeof ZONE_COLORS, readonly [number, number, number]> = (() => {
+  const spinLeft = new Color(ZONE_COLORS.spinLeft);
+  const spinRight = new Color(ZONE_COLORS.spinRight);
+  const scratch = new Color(ZONE_COLORS.scratch);
+  return {
+    spinLeft: [spinLeft.r, spinLeft.g, spinLeft.b],
+    spinRight: [spinRight.r, spinRight.g, spinRight.b],
+    scratch: [scratch.r, scratch.g, scratch.b],
   };
 })();
 
@@ -349,6 +369,16 @@ const createNoteBodyMaterial = (): MeshStandardMaterial =>
     side: DoubleSide,
   });
 
+const createZoneMaterial = (): MeshBasicMaterial =>
+  new MeshBasicMaterial({
+    color: "#ffffff",
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    side: DoubleSide,
+    toneMapped: false,
+  });
+
 const createTrailMaterial = (): MeshStandardMaterial =>
   new MeshStandardMaterial({
     color: "#ffffff",
@@ -429,6 +459,8 @@ class ThreeSceneRenderer implements SceneRenderer {
   private readonly holdStarts: InstancedMesh;
   private readonly holdEnds: InstancedMesh;
   private readonly holdReleases: InstancedMesh;
+  private readonly zoneBuffer: DynamicGeometryBuffer;
+  private readonly zoneMesh: Mesh;
   private readonly tempMatrix = new Matrix4();
   private readonly tempPosition = new Vector3();
   private readonly tempQuaternion = new Quaternion();
@@ -508,6 +540,16 @@ class ThreeSceneRenderer implements SceneRenderer {
       createHoldReleaseGeometry(),
       createNoteBodyMaterial(),
     );
+    this.zoneBuffer = new DynamicGeometryBuffer({
+      maxVertices: 16384,
+      maxIndices: 49152,
+    });
+    this.zoneMesh = this.addMesh(
+      this.highwayGroup,
+      this.zoneBuffer.geometry,
+      this.trackMaterial(createZoneMaterial()),
+    );
+    this.zoneMesh.frustumCulled = false;
     if (this.timeline) {
       this.selectDifficulty(this.timeline);
     }
@@ -659,6 +701,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.updateFlowRows();
     this.updateNotes();
     this.updateHolds(advanced);
+    this.updateZones(advanced);
   }
 
   private updateFlowRows(): void {
@@ -949,6 +992,108 @@ class ThreeSceneRenderer implements SceneRenderer {
         current.sideRT,
       );
       previous = current;
+    }
+  }
+
+  private updateZones(placements: readonly AdvancedPlacement[]): void {
+    this.zoneBuffer.reset();
+    for (const placement of placements) {
+      if (placement.kind === "zone") {
+        this.appendZoneBand(placement);
+      }
+    }
+    this.zoneBuffer.commit();
+  }
+
+  private appendZoneBand(placement: ZonePlacement): void {
+    const zNear = approachLocalZAt(placement.visibleStartTime, this.currentTime);
+    const zFar = approachLocalZAt(placement.visibleEndTime, this.currentTime);
+    const depth = zNear - zFar;
+    if (!(depth > 0)) return;
+    const radius = SCENE_LAYOUT.highwayCurveRadius;
+    const halfWidth = (SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR) / 2;
+    const [accentR, accentG, accentB] = ZONE_COLOR_RGB[placement.zoneKind];
+    const baseR = accentR * 0.26;
+    const baseG = accentG * 0.26;
+    const baseB = accentB * 0.26;
+    const addBaseVertex = (x: number, z: number): number =>
+      this.zoneBuffer.addVertex(
+        x,
+        highwayCurveY(x, radius) + ZONE_BAND_TOP_LIFT,
+        z,
+        0,
+        1,
+        0,
+        baseR,
+        baseG,
+        baseB,
+      );
+    const addArrowVertex = (x: number, z: number): number =>
+      this.zoneBuffer.addVertex(
+        x,
+        highwayCurveY(x, radius) + ZONE_BAND_TOP_LIFT + ZONE_ARROW_LIFT,
+        z,
+        0,
+        1,
+        0,
+        accentR,
+        accentG,
+        accentB,
+      );
+
+    const across = 16;
+    const nearRow: number[] = [];
+    const farRow: number[] = [];
+    for (let index = 0; index <= across; index += 1) {
+      const x = -halfWidth + (2 * halfWidth * index) / across;
+      nearRow.push(addBaseVertex(x, zNear));
+      farRow.push(addBaseVertex(x, zFar));
+    }
+    for (let index = 0; index < across; index += 1) {
+      const nearLeft = nearRow[index];
+      const nearRight = nearRow[index + 1];
+      const farLeft = farRow[index];
+      const farRight = farRow[index + 1];
+      if (
+        nearLeft !== undefined &&
+        nearRight !== undefined &&
+        farLeft !== undefined &&
+        farRight !== undefined
+      ) {
+        this.zoneBuffer.addQuad(nearLeft, nearRight, farRight, farLeft);
+      }
+    }
+
+    const cellWidth = (2 * halfWidth) / ZONE_CELL_COUNT;
+    const arrowWidth = cellWidth * 0.74;
+    const rowCount = Math.min(6, Math.max(1, Math.floor(depth / 1.9)));
+    const rowSpacing = depth / rowCount;
+    const arrowHeight = Math.min(1.45, rowSpacing * 0.74);
+
+    for (let row = 0; row < rowCount; row += 1) {
+      const centerZ = zNear - rowSpacing * (row + 0.5);
+      for (let cell = 0; cell < ZONE_CELL_COUNT; cell += 1) {
+        const centerX = -halfWidth + cellWidth * (cell + 0.5);
+        const direction =
+          placement.zoneKind === "spinLeft"
+            ? -1
+            : placement.zoneKind === "spinRight"
+              ? 1
+              : (cell + row) % 2 === 0
+                ? 1
+                : -1;
+        const backX = centerX - direction * (arrowWidth / 2);
+        const tipX = centerX + direction * (arrowWidth / 2);
+        const notchX = backX + direction * (arrowWidth * 0.38);
+        const farZ = centerZ - arrowHeight / 2;
+        const nearZ = centerZ + arrowHeight / 2;
+        const backFar = addArrowVertex(backX, farZ);
+        const tip = addArrowVertex(tipX, centerZ);
+        const backNear = addArrowVertex(backX, nearZ);
+        const notch = addArrowVertex(notchX, centerZ);
+        this.zoneBuffer.addTriangle(backFar, tip, notch);
+        this.zoneBuffer.addTriangle(tip, backNear, notch);
+      }
     }
   }
 
