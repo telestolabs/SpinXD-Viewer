@@ -27,7 +27,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import type { Material, Object3D } from "three";
+import type {
+  Material,
+  MeshBasicMaterialParameters,
+  MeshStandardMaterialParameters,
+  Object3D,
+} from "three";
 
 import {
   beatToTime,
@@ -56,6 +61,7 @@ import {
 } from "./advanced-notes.js";
 import { DynamicGeometryBuffer } from "./dynamic-buffer.js";
 import { basicNotesAt } from "./notes.js";
+import { SCENE_PALETTE } from "./palette.js";
 
 export class SceneRendererError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -86,11 +92,6 @@ const isFiniteNumber = (value: number): boolean =>
   typeof value === "number" && Number.isFinite(value);
 
 const NOTE_INSTANCE_CAPACITY = 512;
-const NOTE_COLORS: Record<TimelineNoteColor, string> = {
-  blue: "#2f9dff",
-  red: "#ff4d82",
-};
-const BEAT_BAR_COLOR = "#8dff3a";
 const HOLD_TRAIL_BAR_WIDTH = 0.9;
 const HOLD_TRAIL_BOTTOM_LIFT = 0.02;
 const HOLD_TRAIL_TOP_LIFT = 0.095;
@@ -99,10 +100,6 @@ const HOLD_TRAIL_FADE_FRACTION = 0.45;
 const HOLD_RELEASE_HEIGHT = 0.07;
 const HOLD_RELEASE_BOTTOM_LIFT = HOLD_TRAIL_TOP_LIFT + 0.004;
 const HOLD_RELEASE_CENTER_LIFT = HOLD_RELEASE_BOTTOM_LIFT + HOLD_RELEASE_HEIGHT / 2;
-const HOLD_RELEASE_COLORS: Record<TimelineNoteColor, string> = {
-  blue: "#cfeaff",
-  red: "#ffd0de",
-};
 const ZONE_BAND_TOP_LIFT = 0.048;
 const ZONE_ARROW_LIFT = 0.014;
 const ZONE_BAND_WIDTH_FACTOR = 0.94;
@@ -114,7 +111,6 @@ const BEAT_HOLD_RELEASE_ARROW_OFFSET = 0.02;
 const BEAT_HOLD_RELEASE_LIFT = BEAT_HOLD_BEAM_TOP_LIFT + BEAT_HOLD_RELEASE_ARROW_OFFSET;
 const BEAT_HOLD_END_DEPTH = 0.22;
 const BEAT_HOLD_END_HEIGHT = 0.145;
-const BEAT_HOLD_RELEASE_COLOR = "#e6ffcc";
 const NOTE_APPROACH_SPEED = SCENE_LAYOUT.noteApproachDistance / SCENE_LAYOUT.noteApproachTime;
 const WHEEL_CONTACT_BASE_LIFT = ZONE_BAND_TOP_LIFT;
 const WHEEL_CONTACT_BASE_EXTENSION = 0.016;
@@ -125,35 +121,48 @@ const nearClipExtensionForLift = (lift: number): number =>
     WHEEL_CONTACT_BASE_EXTENSION +
       (lift - WHEEL_CONTACT_BASE_LIFT) * WHEEL_CONTACT_EXTENSION_PER_LIFT,
   );
-const ZONE_COLORS = {
-  spinLeft: "#55f7d2",
-  spinRight: "#b07cff",
-  scratch: "#ffb454",
-} as const;
 const NOTE_COLOR_RGB: Record<TimelineNoteColor, readonly [number, number, number]> = (() => {
-  const blue = new Color(NOTE_COLORS.blue);
-  const red = new Color(NOTE_COLORS.red);
+  const blue = new Color(SCENE_PALETTE.notes.blue);
+  const red = new Color(SCENE_PALETTE.notes.red);
   return {
     blue: [blue.r, blue.g, blue.b],
     red: [red.r, red.g, red.b],
   };
 })();
-const ZONE_COLOR_RGB: Record<keyof typeof ZONE_COLORS, readonly [number, number, number]> = (() => {
-  const spinLeft = new Color(ZONE_COLORS.spinLeft);
-  const spinRight = new Color(ZONE_COLORS.spinRight);
-  const scratch = new Color(ZONE_COLORS.scratch);
-  return {
-    spinLeft: [spinLeft.r, spinLeft.g, spinLeft.b],
-    spinRight: [spinRight.r, spinRight.g, spinRight.b],
-    scratch: [scratch.r, scratch.g, scratch.b],
-  };
-})();
+const ZONE_COLOR_RGB: Record<keyof typeof SCENE_PALETTE.zones, readonly [number, number, number]> =
+  (() => {
+    const spinLeft = new Color(SCENE_PALETTE.zones.spinLeft);
+    const spinRight = new Color(SCENE_PALETTE.zones.spinRight);
+    const scratch = new Color(SCENE_PALETTE.zones.scratch);
+    return {
+      spinLeft: [spinLeft.r, spinLeft.g, spinLeft.b],
+      spinRight: [spinRight.r, spinRight.g, spinRight.b],
+      scratch: [scratch.r, scratch.g, scratch.b],
+    };
+  })();
 const toLinearRgb = (hex: string): readonly [number, number, number] => {
   const color = new Color(hex);
   return [color.r, color.g, color.b];
 };
-const BEAT_HOLD_COLOR_RGB = toLinearRgb(BEAT_BAR_COLOR);
-const BEAT_HOLD_RELEASE_RGB = toLinearRgb(BEAT_HOLD_RELEASE_COLOR);
+const BEAT_HOLD_COLOR_RGB = toLinearRgb(SCENE_PALETTE.beat);
+const BEAT_HOLD_RELEASE_RGB = toLinearRgb(SCENE_PALETTE.beatHoldRelease);
+
+const createSurfaceMaterial = (
+  options: MeshStandardMaterialParameters = {},
+): MeshStandardMaterial =>
+  new MeshStandardMaterial({
+    color: SCENE_PALETTE.neutral,
+    roughness: SCENE_PALETTE.materials.surfaceRoughness,
+    metalness: SCENE_PALETTE.materials.surfaceMetalness,
+    ...options,
+  });
+
+const createAccentMaterial = (options: MeshBasicMaterialParameters = {}): MeshBasicMaterial =>
+  new MeshBasicMaterial({
+    color: SCENE_PALETTE.neutral,
+    toneMapped: false,
+    ...options,
+  });
 
 const createArcBandGeometry = (
   innerRadius: number,
@@ -393,21 +402,14 @@ const createMatchGeometry = (): BufferGeometry => {
 };
 
 const createNoteBodyMaterial = (): MeshStandardMaterial =>
-  new MeshStandardMaterial({
-    color: "#ffffff",
-    roughness: 0.42,
-    metalness: 0.04,
-    side: DoubleSide,
-  });
+  createSurfaceMaterial({ side: DoubleSide });
 
 const createZoneMaterial = (): MeshBasicMaterial =>
-  new MeshBasicMaterial({
-    color: "#ffffff",
+  createAccentMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.92,
+    opacity: SCENE_PALETTE.opacities.zoneBand,
     side: DoubleSide,
-    toneMapped: false,
   });
 
 const createBeatHoldEndGeometry = (): BufferGeometry =>
@@ -421,11 +423,10 @@ const createBeatHoldEndGeometry = (): BufferGeometry =>
 
 const createTrailMaterial = (opacity = 1): MeshStandardMaterial => {
   const transparent = opacity < 1;
-  return new MeshStandardMaterial({
-    color: "#ffffff",
+  return createSurfaceMaterial({
     vertexColors: true,
-    roughness: 0.46,
-    metalness: 0.04,
+    roughness: SCENE_PALETTE.materials.trailRoughness,
+    metalness: SCENE_PALETTE.materials.trailMetalness,
     side: DoubleSide,
     transparent,
     opacity,
@@ -592,11 +593,11 @@ class ThreeSceneRenderer implements SceneRenderer {
     }
     this.webgl.outputColorSpace = SRGBColorSpace;
     this.webgl.toneMapping = ACESFilmicToneMapping;
-    this.webgl.toneMappingExposure = 1.1;
+    this.webgl.toneMappingExposure = SCENE_PALETTE.exposure;
 
     this.scene = new Scene();
-    this.scene.background = new Color("#050813");
-    this.scene.fog = new FogExp2("#050813", 0.016);
+    this.scene.background = new Color(SCENE_PALETTE.backdrop);
+    this.scene.fog = new FogExp2(SCENE_PALETTE.fog.color, SCENE_PALETTE.fog.density);
 
     const [cameraX, cameraY, cameraZ] = SCENE_LAYOUT.cameraPosition;
     this.camera = new PerspectiveCamera(SCENE_LAYOUT.cameraFov, 16 / 9, 0.1, 100);
@@ -628,14 +629,14 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.holdTrailMesh = this.addMesh(
       this.highwayGroup,
       this.holdTrailBuffer.geometry,
-      this.trackMaterial(createTrailMaterial(0.7)),
+      this.trackMaterial(createTrailMaterial(SCENE_PALETTE.opacities.trail)),
     );
     this.holdTrailMesh.frustumCulled = false;
     this.holdTrailMesh.renderOrder = 1;
     this.holdStarts = this.createNoteInstances(createTapGeometry(), createNoteBodyMaterial());
     this.holdReleases = this.createNoteInstances(
       createHoldReleaseGeometry(),
-      new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, toneMapped: false }),
+      createAccentMaterial({ side: DoubleSide }),
     );
     this.zoneBuffer = new DynamicGeometryBuffer({
       maxVertices: 16384,
@@ -859,7 +860,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         if (beatCount >= NOTE_INSTANCE_CAPACITY) continue;
         this.tempMatrix.makeTranslation(0, 0, placement.localZ);
         this.beatBars.setMatrixAt(beatCount, this.tempMatrix);
-        this.tempColor.set(BEAT_BAR_COLOR);
+        this.tempColor.set(SCENE_PALETTE.beat);
         this.beatBars.setColorAt(beatCount, this.tempColor);
         beatCount += 1;
         continue;
@@ -881,7 +882,7 @@ class ThreeSceneRenderer implements SceneRenderer {
       this.tempQuaternion.setFromEuler(this.tempEuler);
       this.tempMatrix.compose(this.tempPosition, this.tempQuaternion, this.tempScale);
       mesh.setMatrixAt(count, this.tempMatrix);
-      this.tempColor.set(NOTE_COLORS[placement.color]);
+      this.tempColor.set(SCENE_PALETTE.notes[placement.color]);
       mesh.setColorAt(count, this.tempColor);
       if (placement.kind === "match") {
         matchCount += 1;
@@ -915,7 +916,7 @@ class ThreeSceneRenderer implements SceneRenderer {
           startCount,
           placement.start.laneX,
           placement.start.localZ,
-          NOTE_COLORS[placement.start.color],
+          SCENE_PALETTE.notes[placement.start.color],
           0.107,
         );
         startCount += 1;
@@ -926,7 +927,7 @@ class ThreeSceneRenderer implements SceneRenderer {
           releaseCount,
           placement.end.laneX,
           placement.end.localZ,
-          HOLD_RELEASE_COLORS[placement.end.color],
+          SCENE_PALETTE.holdRelease[placement.end.color],
           HOLD_RELEASE_CENTER_LIFT,
         );
         releaseCount += 1;
@@ -964,7 +965,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     fadeTime: number,
   ): void {
     const [r, g, b] = NOTE_COLOR_RGB[segment.color];
-    const sideShade = 0.82;
+    const sideShade = SCENE_PALETTE.shading.trailSide;
     const sr = r * sideShade;
     const sg = g * sideShade;
     const sb = b * sideShade;
@@ -1131,7 +1132,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         const localZ = approachLocalZAt(placement.endTime, this.currentTime);
         this.tempMatrix.makeTranslation(0, 0, localZ);
         this.beatHoldEnds.setMatrixAt(endCount, this.tempMatrix);
-        this.tempColor.set(BEAT_BAR_COLOR);
+        this.tempColor.set(SCENE_PALETTE.beat);
         this.beatHoldEnds.setColorAt(endCount, this.tempColor);
         endCount += 1;
       }
@@ -1151,11 +1152,11 @@ class ThreeSceneRenderer implements SceneRenderer {
     const radius = SCENE_LAYOUT.highwayCurveRadius;
     const halfWidth = BEAT_HOLD_BAR_WIDTH / 2;
     const [baseR, baseG, baseB] = BEAT_HOLD_COLOR_RGB;
-    const beamShade = 0.58;
+    const beamShade = SCENE_PALETTE.shading.beatHoldBeam;
     const r = baseR * beamShade;
     const g = baseG * beamShade;
     const b = baseB * beamShade;
-    const sideShade = 0.82;
+    const sideShade = SCENE_PALETTE.shading.trailSide;
     const sr = r * sideShade;
     const sg = g * sideShade;
     const sb = b * sideShade;
@@ -1324,9 +1325,10 @@ class ThreeSceneRenderer implements SceneRenderer {
     const radius = SCENE_LAYOUT.highwayCurveRadius;
     const halfWidth = (SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR) / 2;
     const [accentR, accentG, accentB] = ZONE_COLOR_RGB[placement.zoneKind];
-    const baseR = accentR * 0.26;
-    const baseG = accentG * 0.26;
-    const baseB = accentB * 0.26;
+    const zoneBaseShade = SCENE_PALETTE.shading.zoneBase;
+    const baseR = accentR * zoneBaseShade;
+    const baseG = accentG * zoneBaseShade;
+    const baseB = accentB * zoneBaseShade;
     const addBaseVertex = (x: number, z: number): number =>
       this.zoneBuffer.addVertex(
         x,
@@ -1442,7 +1444,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     const mesh = new InstancedMesh(geometry, material, NOTE_INSTANCE_CAPACITY);
     mesh.count = 0;
     mesh.frustumCulled = false;
-    this.tempColor.set("#ffffff");
+    this.tempColor.set(SCENE_PALETTE.neutral);
     mesh.setColorAt(0, this.tempColor);
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) {
@@ -1478,19 +1480,25 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private buildLighting(): void {
-    const hemisphere = new HemisphereLight("#9db8ff", "#0a0d1c", 1.4);
+    const lighting = SCENE_PALETTE.lighting;
+    const hemisphere = new HemisphereLight(
+      lighting.hemisphereSky,
+      lighting.hemisphereGround,
+      lighting.hemisphereIntensity,
+    );
     this.scene.add(hemisphere);
-    const key = new DirectionalLight("#ffffff", 1.8);
-    key.position.set(3, 8, 6);
+    const key = new DirectionalLight(lighting.key, lighting.keyIntensity);
+    key.position.set(lighting.keyPosition[0], lighting.keyPosition[1], lighting.keyPosition[2]);
     this.scene.add(key);
   }
 
   private buildEnvironment(): void {
+    const materials = SCENE_PALETTE.materials;
     const floorMaterial = this.trackMaterial(
-      new MeshStandardMaterial({
-        color: "#060a17",
-        roughness: 1,
-        metalness: 0,
+      createSurfaceMaterial({
+        color: SCENE_PALETTE.track.floor,
+        roughness: materials.floorRoughness,
+        metalness: materials.floorMetalness,
       }),
     );
     const floor = this.addMesh(this.scene, new PlaneGeometry(200, 200), floorMaterial);
@@ -1510,11 +1518,14 @@ class ThreeSceneRenderer implements SceneRenderer {
     const midZ = -length / 2;
     const curveRadius = SCENE_LAYOUT.highwayCurveRadius;
 
+    const materials = SCENE_PALETTE.materials;
+    const palette = SCENE_PALETTE.track;
+    const opacities = SCENE_PALETTE.opacities;
     const slabMaterial = this.trackMaterial(
-      new MeshStandardMaterial({
-        color: "#0b1024",
-        roughness: 0.78,
-        metalness: 0.25,
+      createSurfaceMaterial({
+        color: palette.deck,
+        roughness: materials.deckRoughness,
+        metalness: materials.deckMetalness,
         side: DoubleSide,
       }),
     );
@@ -1526,19 +1537,19 @@ class ThreeSceneRenderer implements SceneRenderer {
     slab.position.set(0, 0, midZ);
 
     const railMaterial = this.trackMaterial(
-      new MeshStandardMaterial({
-        color: "#d7e6ff",
-        emissive: "#7ea6ff",
-        emissiveIntensity: 0.75,
-        roughness: 0.38,
-        metalness: 0.35,
+      createSurfaceMaterial({
+        color: palette.rail,
+        emissive: palette.railEmissive,
+        emissiveIntensity: materials.railEmissiveIntensity,
+        roughness: materials.railRoughness,
+        metalness: materials.railMetalness,
       }),
     );
     const neonRailMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#69f7cf",
+      createAccentMaterial({
+        color: palette.neonRail,
         transparent: true,
-        opacity: 0.78,
+        opacity: opacities.neonRail,
       }),
     );
     for (const side of [-1, 1]) {
@@ -1556,10 +1567,10 @@ class ThreeSceneRenderer implements SceneRenderer {
     }
 
     const dividerMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#33488b",
+      createAccentMaterial({
+        color: palette.divider,
         transparent: true,
-        opacity: 0.44,
+        opacity: opacities.divider,
       }),
     );
     for (let lane = 1; lane < highwayLaneCount; lane += 1) {
@@ -1573,10 +1584,10 @@ class ThreeSceneRenderer implements SceneRenderer {
     }
 
     const laneEdgeMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#9fb3e3",
+      createAccentMaterial({
+        color: palette.laneEdge,
         transparent: true,
-        opacity: 0.38,
+        opacity: opacities.laneEdge,
       }),
     );
     for (const side of [-1, 1]) {
@@ -1590,18 +1601,18 @@ class ThreeSceneRenderer implements SceneRenderer {
     }
 
     const flowMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#6d95ff",
+      createAccentMaterial({
+        color: palette.flow,
         transparent: true,
-        opacity: 0.24,
+        opacity: opacities.flow,
         side: DoubleSide,
       }),
     );
     const accentFlowMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#79f7d2",
+      createAccentMaterial({
+        color: palette.flowAccent,
         transparent: true,
-        opacity: 0.42,
+        opacity: opacities.flowAccent,
         side: DoubleSide,
       }),
     );
@@ -1636,9 +1647,12 @@ class ThreeSceneRenderer implements SceneRenderer {
     const casingOuter = SCENE_LAYOUT.wheelCasingOuterRadius;
     const casingInner = SCENE_LAYOUT.wheelCasingInnerRadius;
 
+    const wheel = SCENE_PALETTE.wheel;
+    const opacities = SCENE_PALETTE.opacities;
+
     const casingMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#070c1c",
+      createSurfaceMaterial({
+        color: wheel.casing,
         side: DoubleSide,
       }),
     );
@@ -1650,8 +1664,8 @@ class ThreeSceneRenderer implements SceneRenderer {
     casing.position.z = -0.05;
 
     const rimMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#0c132a",
+      createSurfaceMaterial({
+        color: wheel.rim,
         side: DoubleSide,
       }),
     );
@@ -1663,8 +1677,8 @@ class ThreeSceneRenderer implements SceneRenderer {
     rim.position.z = 0.0;
 
     const lowerTrimMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#9fb3e3",
+      createAccentMaterial({
+        color: wheel.trim,
         side: DoubleSide,
       }),
     );
@@ -1676,8 +1690,8 @@ class ThreeSceneRenderer implements SceneRenderer {
     lowerTrim.position.z = 0.01;
 
     const outerGlowMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#7ef7d4",
+      createAccentMaterial({
+        color: wheel.outerGlow,
         side: DoubleSide,
       }),
     );
@@ -1692,12 +1706,12 @@ class ThreeSceneRenderer implements SceneRenderer {
     const gap = 0.028;
     const totalAngle = halfAngle * 2 - 0.05;
     const segmentAngle = (totalAngle - gap * (segmentCount - 1)) / segmentCount;
-    const segmentColors = ["#2f9dff", "#ff4d82", "#2f9dff", "#ff4d82", "#2f9dff"];
     for (let index = 0; index < segmentCount; index += 1) {
       const start = -halfAngle + 0.025 + index * (segmentAngle + gap);
+      const segmentColor = wheel.segments[index] ?? "blue";
       const material = this.trackMaterial(
-        new MeshBasicMaterial({
-          color: segmentColors[index] ?? "#2f9dff",
+        createSurfaceMaterial({
+          color: SCENE_PALETTE.notes[segmentColor],
           side: DoubleSide,
         }),
       );
@@ -1710,10 +1724,10 @@ class ThreeSceneRenderer implements SceneRenderer {
     }
 
     const segmentBorderMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#eaf4ff",
+      createAccentMaterial({
+        color: wheel.segmentBorder,
         transparent: true,
-        opacity: 0.86,
+        opacity: opacities.wheelSegmentBorder,
         side: DoubleSide,
       }),
     );
@@ -1731,8 +1745,8 @@ class ThreeSceneRenderer implements SceneRenderer {
     outerBorder.position.z = 0.03;
 
     const tickMaterial = this.trackMaterial(
-      new MeshBasicMaterial({
-        color: "#d7e4ff",
+      createAccentMaterial({
+        color: wheel.tick,
       }),
     );
     const tickCount = 15;
