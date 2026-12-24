@@ -7,6 +7,8 @@ import {
   highwayCurveY,
   laneCenterX,
   noteApproachSpeed,
+  noteBehindTravelTime,
+  noteVisibleAt,
 } from "../../src/scene/layout";
 
 describe("scene layout", () => {
@@ -77,6 +79,17 @@ describe("scene layout", () => {
     expect(() => approachLocalZAt(1, Number.NaN)).toThrow(RangeError);
     expect(() => noteApproachSpeed(0)).toThrow(RangeError);
     expect(() => noteApproachSpeed(1, -1)).toThrow(RangeError);
+  });
+
+  it("keeps notes visible until they pass behind the wheel", () => {
+    const travel = noteBehindTravelTime();
+    expect(travel).toBeCloseTo(0.18, 9);
+    expect(noteVisibleAt(5, 5)).toBe(true);
+    expect(noteVisibleAt(5, 5 + travel - 0.01)).toBe(true);
+    expect(noteVisibleAt(5, 5 + travel)).toBe(true);
+    expect(noteVisibleAt(5, 5 + travel + 0.01)).toBe(false);
+    expect(noteVisibleAt(5, 5 - SCENE_LAYOUT.noteApproachTime)).toBe(true);
+    expect(noteVisibleAt(5, 5 - SCENE_LAYOUT.noteApproachTime - 0.01)).toBe(false);
   });
 
   it("keeps the lane field inside a wider deck margin", () => {

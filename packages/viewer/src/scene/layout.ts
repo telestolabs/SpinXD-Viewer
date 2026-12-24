@@ -21,6 +21,7 @@ export const SCENE_LAYOUT = {
   noteApproachTime: 7.2,
   noteApproachDistance: 72,
   noteHitZ: -1.8,
+  noteBehindWheelZ: 0,
   maxPixelRatio: 2,
 } as const;
 
@@ -177,6 +178,9 @@ export interface NoteApproachState {
   localZ: number;
 }
 
+export const noteBehindTravelTime = (): number =>
+  (SCENE_LAYOUT.noteBehindWheelZ - SCENE_LAYOUT.noteHitZ) / noteApproachSpeed();
+
 export const noteApproachAt = (
   noteTime: number,
   currentTime: number,
@@ -199,4 +203,14 @@ export const noteApproachAt = (
     progress,
     localZ: approachLocalZAt(noteTime, currentTime, approachTime, approachDistance),
   };
+};
+
+export const noteVisibleAt = (
+  noteTime: number,
+  currentTime: number,
+  approachTime: number = SCENE_LAYOUT.noteApproachTime,
+  approachDistance: number = SCENE_LAYOUT.noteApproachDistance,
+): boolean => {
+  const state = noteApproachAt(noteTime, currentTime, approachTime, approachDistance);
+  return state.progress <= 1 && state.localZ <= SCENE_LAYOUT.noteBehindWheelZ;
 };

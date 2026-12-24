@@ -47,6 +47,7 @@ import {
   approachLocalZAt,
   calculateViewport,
   highwayCurveY,
+  noteBehindTravelTime,
   noteLaneX,
   tapNoteLaneX,
   type SceneViewport,
@@ -108,19 +109,8 @@ const BEAT_HOLD_BAR_WIDTH = SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR;
 const BEAT_HOLD_BEAM_BOTTOM_LIFT = 0.014;
 const BEAT_HOLD_BEAM_TOP_LIFT = 0.055;
 const BEAT_HOLD_RELEASE_ARROW_OFFSET = 0.02;
-const BEAT_HOLD_RELEASE_LIFT = BEAT_HOLD_BEAM_TOP_LIFT + BEAT_HOLD_RELEASE_ARROW_OFFSET;
 const BEAT_HOLD_END_DEPTH = 0.22;
 const BEAT_HOLD_END_HEIGHT = 0.145;
-const NOTE_APPROACH_SPEED = SCENE_LAYOUT.noteApproachDistance / SCENE_LAYOUT.noteApproachTime;
-const WHEEL_CONTACT_BASE_LIFT = ZONE_BAND_TOP_LIFT;
-const WHEEL_CONTACT_BASE_EXTENSION = 0.016;
-const WHEEL_CONTACT_EXTENSION_PER_LIFT = 2.15;
-const nearClipExtensionForLift = (lift: number): number =>
-  Math.max(
-    0,
-    WHEEL_CONTACT_BASE_EXTENSION +
-      (lift - WHEEL_CONTACT_BASE_LIFT) * WHEEL_CONTACT_EXTENSION_PER_LIFT,
-  );
 const NOTE_COLOR_RGB: Record<TimelineNoteColor, readonly [number, number, number]> = (() => {
   const blue = new Color(SCENE_PALETTE.notes.blue);
   const red = new Color(SCENE_PALETTE.notes.red);
@@ -822,14 +812,17 @@ class ThreeSceneRenderer implements SceneRenderer {
     if (rowCount === 0) return;
     const laneLength = SCENE_LAYOUT.highwayNearZ - SCENE_LAYOUT.highwayFarZ;
     const startBeat = this.timeline
-      ? Math.max(0, Math.floor(timeToBeat(this.timeline, this.currentTime)))
-      : Math.max(0, Math.floor(this.currentTime * 2));
+      ? Math.max(
+          0,
+          Math.floor(timeToBeat(this.timeline, this.currentTime - noteBehindTravelTime())),
+        )
+      : Math.max(0, Math.floor((this.currentTime - noteBehindTravelTime()) * 2));
     let rowIndex = 0;
 
     for (let beat = startBeat; rowIndex < rowCount && beat < startBeat + 256; beat += 1) {
       const beatTime = this.timeline ? beatToTime(this.timeline, beat) : beat * 0.5;
       const localZ = approachLocalZAt(beatTime, this.currentTime);
-      if (localZ > SCENE_LAYOUT.noteHitZ) continue;
+      if (localZ > SCENE_LAYOUT.noteBehindWheelZ) continue;
       if (localZ < -laneLength) break;
       const row = this.flowRows[rowIndex];
       if (!row) break;
@@ -971,12 +964,8 @@ class ThreeSceneRenderer implements SceneRenderer {
     const sb = b * sideShade;
     const radius = SCENE_LAYOUT.highwayCurveRadius;
     const halfWidth = HOLD_TRAIL_BAR_WIDTH / 2;
-    let visibleStart = segment.visibleStart;
     const span = segment.end.time - segment.start.time;
-    if (segment.start.time < this.currentTime && span > 0) {
-      const extension = nearClipExtensionForLift(HOLD_TRAIL_TOP_LIFT);
-      visibleStart = Math.max(0, visibleStart - extension / (NOTE_APPROACH_SPEED * span));
-    }
+    const visibleStart = segment.visibleStart;
     const visibleSpan = Math.max(0, segment.visibleEnd - visibleStart);
     if (!(visibleSpan > 0)) return;
     const steps = Math.max(2, Math.ceil(visibleSpan * 18));
@@ -1142,11 +1131,8 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private appendBeatHoldBeam(placement: BeatHoldPlacement): void {
-    const zNearBase = approachLocalZAt(placement.visibleStartTime, this.currentTime);
+    const zNear = approachLocalZAt(placement.visibleStartTime, this.currentTime);
     const zFar = approachLocalZAt(placement.visibleEndTime, this.currentTime);
-    const nearClipExtension =
-      placement.startTime < this.currentTime ? nearClipExtensionForLift(BEAT_HOLD_RELEASE_LIFT) : 0;
-    const zNear = zNearBase + nearClipExtension;
     const depth = zNear - zFar;
     if (!(depth > 0)) return;
     const radius = SCENE_LAYOUT.highwayCurveRadius;
@@ -1313,13 +1299,8 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private appendZoneBand(placement: ZonePlacement): void {
-    const zNearBase = approachLocalZAt(placement.visibleStartTime, this.currentTime);
+    const zNear = approachLocalZAt(placement.visibleStartTime, this.currentTime);
     const zFar = approachLocalZAt(placement.visibleEndTime, this.currentTime);
-    const nearClipExtension =
-      placement.startTime < this.currentTime
-        ? nearClipExtensionForLift(ZONE_BAND_TOP_LIFT + ZONE_ARROW_LIFT)
-        : 0;
-    const zNear = zNearBase + nearClipExtension;
     const depth = zNear - zFar;
     if (!(depth > 0)) return;
     const radius = SCENE_LAYOUT.highwayCurveRadius;

@@ -110,9 +110,9 @@ describe("advancedNotesAt", () => {
       kind: "hold",
       pairId: "hold-1",
       release: true,
-      visibleStartTime: 4.1,
+      visibleStartTime: 4,
       visibleEndTime: 4.75,
-      startVisible: false,
+      startVisible: true,
       endVisible: true,
     });
     expect(hold.start).toMatchObject({
@@ -135,7 +135,7 @@ describe("advancedNotesAt", () => {
       curve: "curve-in",
       color: "red",
     });
-    expect(hold.segments[0]?.visibleStart).toBeCloseTo(0.2, 9);
+    expect(hold.segments[0]?.visibleStart).toBeCloseTo(0, 9);
     expect(hold.segments[0]?.visibleEnd).toBeCloseTo(1, 9);
     expect(hold.segments[0]?.end.laneX).toBeCloseTo(0.475, 9);
     expect(hold.segments[1]).toMatchObject({
@@ -162,9 +162,9 @@ describe("advancedNotesAt", () => {
       endTime: 4.75,
       duration: 0.75,
       release: true,
-      visibleStartTime: 4.1,
+      visibleStartTime: 4,
       visibleEndTime: 4.75,
-      startVisible: false,
+      startVisible: true,
       endVisible: true,
     });
 
@@ -176,7 +176,7 @@ describe("advancedNotesAt", () => {
       startTime: 9,
       endTime: 9.5,
       release: false,
-      visibleStartTime: 9.2,
+      visibleStartTime: 9.02,
       visibleEndTime: 9.5,
     });
     expect(
@@ -226,9 +226,9 @@ describe("advancedNotesAt", () => {
       startTime: 3.25,
       endTime: 3.75,
       duration: 0.5,
-      visibleStartTime: 3.4,
+      visibleStartTime: 3.25,
       visibleEndTime: 3.75,
-      startVisible: false,
+      startVisible: true,
       endVisible: true,
     });
 
@@ -240,9 +240,29 @@ describe("advancedNotesAt", () => {
       startTime: 3.25,
       endTime: 3.75,
       duration: 0.5,
-      visibleStartTime: 3.4,
+      visibleStartTime: 3.25,
       visibleEndTime: 3.75,
     });
+  });
+
+  it("keeps elements until they pass behind the wheel", () => {
+    const notes = loadNotes("format0-all-notes");
+    const atWindowEnd = advancedNotesAt(notes, 4.75 + 0.17).find(
+      (placement) => placement.kind === "hold" && placement.pairId === "hold-1",
+    );
+    expect(atWindowEnd).toMatchObject({
+      kind: "hold",
+      endVisible: true,
+      visibleEndTime: 4.75,
+    });
+    const afterWindow = advancedNotesAt(notes, 4.75 + 0.19);
+    expect(
+      afterWindow.some(
+        (placement) =>
+          (placement.kind === "hold" && placement.pairId === "hold-1") ||
+          (placement.kind === "beatHold" && placement.pairId === "beat-1"),
+      ),
+    ).toBe(false);
   });
 
   it("skips invisible notes and points and ignores standalone markers", () => {

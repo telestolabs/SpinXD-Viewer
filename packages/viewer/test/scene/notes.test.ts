@@ -10,6 +10,7 @@ import type { Timeline, TimelineNote } from "spinxd-chart";
 import {
   SCENE_LAYOUT,
   noteApproachAt,
+  noteBehindTravelTime,
   noteLaneIndex,
   noteLaneX,
   tapNoteLaneX,
@@ -160,6 +161,21 @@ describe("basicNotesAt", () => {
     });
     expect(placements[2]?.laneX).toBeCloseTo(-1.6625, 9);
     expect(basicNotesAt(notes, 4)).toEqual([]);
+  });
+
+  it("keeps notes moving past the hit line until they pass behind the wheel", () => {
+    const notes: TimelineNote[] = [match({ time: 1.5 })];
+    const hitZ = SCENE_LAYOUT.noteHitZ;
+    const travel = noteBehindTravelTime();
+
+    const pastHit = basicNotesAt(notes, 1.5 + 0.05);
+    expect(pastHit).toHaveLength(1);
+    expect(pastHit[0]).toMatchObject({ kind: "match" });
+    expect(pastHit[0]?.progress).toBeCloseTo(-0.05 / SCENE_LAYOUT.noteApproachTime, 9);
+    expect(pastHit[0]?.localZ).toBeCloseTo(hitZ + 0.5, 9);
+
+    expect(basicNotesAt(notes, 1.5 + travel)).toHaveLength(1);
+    expect(basicNotesAt(notes, 1.5 + travel + 0.01)).toEqual([]);
   });
 
   it("finds the expected basic notes in the timing-changes fixture", () => {

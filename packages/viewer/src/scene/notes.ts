@@ -1,6 +1,12 @@
 import type { TimelineNote, TimelineNoteColor } from "spinxd-chart";
 
-import { noteApproachAt, noteLaneIndex, noteLaneX, type SceneNoteColor } from "./layout.js";
+import {
+  noteApproachAt,
+  noteLaneIndex,
+  noteLaneX,
+  noteVisibleAt,
+  type SceneNoteColor,
+} from "./layout.js";
 
 export type BasicNoteKind = "match" | "tap" | "beat";
 
@@ -28,7 +34,7 @@ export const basicNotesAt = (
   for (const note of notes) {
     if (!isBasicNote(note) || !note.visible) continue;
     const approach = noteApproachAt(note.time, currentTime);
-    if (!approach.visible) continue;
+    if (!noteVisibleAt(note.time, currentTime)) continue;
     const color = asSceneColor(note.color);
     placements.push({
       kind: note.kind,

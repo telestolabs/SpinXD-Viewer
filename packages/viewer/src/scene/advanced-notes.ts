@@ -15,9 +15,10 @@ import type {
 import {
   SCENE_LAYOUT,
   approachLocalZAt,
-  noteApproachAt,
+  noteBehindTravelTime,
   noteLaneIndex,
   noteLaneX,
+  noteVisibleAt,
   tapNoteLaneX,
 } from "./layout.js";
 
@@ -155,13 +156,13 @@ const createPoint = (
 });
 
 const visibleStartTimeAt = (startTime: number, currentTime: number): number =>
-  Math.max(startTime, currentTime);
+  Math.max(startTime, currentTime - noteBehindTravelTime());
 
 const visibleEndTimeAt = (endTime: number, currentTime: number): number =>
   Math.min(endTime, currentTime + SCENE_LAYOUT.noteApproachTime);
 
 const isNoteVisibleAt = (time: number, currentTime: number): boolean =>
-  noteApproachAt(time, currentTime).visible;
+  noteVisibleAt(time, currentTime);
 
 interface HoldGroup {
   start: TimelineHoldStartNote;
@@ -210,7 +211,10 @@ const createHoldPlacement = (
   const first = nodes[0];
   if (!first) return null;
   const last = nodes[nodes.length - 1] ?? first;
-  if (endTime < currentTime || startTime > currentTime + SCENE_LAYOUT.noteApproachTime) {
+  if (
+    endTime < currentTime - noteBehindTravelTime() ||
+    startTime > currentTime + SCENE_LAYOUT.noteApproachTime
+  ) {
     return null;
   }
   const visibleStartTime = visibleStartTimeAt(startTime, currentTime);
@@ -226,7 +230,7 @@ const createHoldPlacement = (
     if (!start || !end || !source) continue;
     const span = end.time - start.time;
     if (!(span > 0)) continue;
-    const segmentStart = Math.max(start.time, currentTime);
+    const segmentStart = Math.max(start.time, currentTime - noteBehindTravelTime());
     const segmentEnd = Math.min(end.time, currentTime + SCENE_LAYOUT.noteApproachTime);
     if (segmentEnd <= segmentStart) continue;
     const curve = source.kind === "holdEnd" ? "default" : source.curve;
@@ -264,7 +268,10 @@ const createZonePlacement = (
   if (!note.visible) return null;
   const startTime = note.time;
   const endTime = startTime + Math.max(0, note.duration);
-  if (endTime < currentTime || startTime > currentTime + SCENE_LAYOUT.noteApproachTime) {
+  if (
+    endTime < currentTime - noteBehindTravelTime() ||
+    startTime > currentTime + SCENE_LAYOUT.noteApproachTime
+  ) {
     return null;
   }
   const visibleStartTime = visibleStartTimeAt(startTime, currentTime);
@@ -301,7 +308,7 @@ const createBeatHoldPlacement = (
   const endTime = releaseNote ? releaseNote.time : startTime + Math.max(0, start.duration ?? 0);
   if (
     endTime < startTime ||
-    endTime < currentTime ||
+    endTime < currentTime - noteBehindTravelTime() ||
     startTime > currentTime + SCENE_LAYOUT.noteApproachTime
   ) {
     return null;
