@@ -46,6 +46,14 @@ import {
   tapNoteLaneX,
   type SceneViewport,
 } from "./layout.js";
+import {
+  advancedNotesAt,
+  sampleHoldSegment,
+  type AdvancedPlacement,
+  type HoldPlacement,
+  type HoldSegmentPlacement,
+} from "./advanced-notes.js";
+import { DynamicGeometryBuffer } from "./dynamic-buffer.js";
 import { basicNotesAt } from "./notes.js";
 
 export class SceneRendererError extends Error {
@@ -82,6 +90,19 @@ const NOTE_COLORS: Record<TimelineNoteColor, string> = {
   red: "#ff4d82",
 };
 const BEAT_BAR_COLOR = "#8dff3a";
+const HOLD_TRAIL_BAR_WIDTH = 0.9;
+const HOLD_TRAIL_BOTTOM_LIFT = 0.025;
+const HOLD_TRAIL_TOP_LIFT = 0.13;
+const HOLD_CAP_HEIGHT = 0.105;
+const HOLD_CAP_CENTER_LIFT = HOLD_TRAIL_BOTTOM_LIFT + HOLD_CAP_HEIGHT / 2;
+const NOTE_COLOR_RGB: Record<TimelineNoteColor, readonly [number, number, number]> = (() => {
+  const blue = new Color(NOTE_COLORS.blue);
+  const red = new Color(NOTE_COLORS.red);
+  return {
+    blue: [blue.r, blue.g, blue.b],
+    red: [red.r, red.g, red.b],
+  };
+})();
 
 const createArcBandGeometry = (
   innerRadius: number,
@@ -328,6 +349,61 @@ const createNoteBodyMaterial = (): MeshStandardMaterial =>
     side: DoubleSide,
   });
 
+const createTrailMaterial = (): MeshStandardMaterial =>
+  new MeshStandardMaterial({
+    color: "#ffffff",
+    vertexColors: true,
+    roughness: 0.46,
+    metalness: 0.04,
+    side: DoubleSide,
+  });
+
+const createHoldEndCapGeometry = (): BufferGeometry => {
+  const shape = createRoundedRectShape(HOLD_TRAIL_BAR_WIDTH - 0.04, 0.26, 0.09);
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: HOLD_CAP_HEIGHT - 0.044,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    steps: 1,
+    bevelSize: 0.018,
+    bevelThickness: 0.022,
+    curveSegments: 8,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  geometry.center();
+  return geometry;
+};
+
+const createHoldReleaseGeometry = (): BufferGeometry => {
+  const width = HOLD_TRAIL_BAR_WIDTH * 0.86;
+  const depth = 0.32;
+  const shape = new Shape();
+  shape.moveTo(0, depth / 2);
+  shape.lineTo(width / 2, -depth / 2);
+  shape.lineTo(0, -0.06);
+  shape.lineTo(-width / 2, -depth / 2);
+  shape.closePath();
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: HOLD_CAP_HEIGHT - 0.044,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    steps: 1,
+    bevelSize: 0.016,
+    bevelThickness: 0.022,
+    curveSegments: 4,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  geometry.center();
+  return geometry;
+};
+
+const createHighwayNormal = (x: number, radius: number): readonly [number, number, number] => {
+  const under = Math.max(0.0001, radius * radius - x * x);
+  const slope = x / Math.sqrt(under);
+  const length = Math.hypot(slope, 1);
+  return [slope / length, 1 / length, 0];
+};
+
 const getDevicePixelRatio = (): number =>
   typeof window !== "undefined" && typeof window.devicePixelRatio === "number"
     ? window.devicePixelRatio
@@ -348,6 +424,11 @@ class ThreeSceneRenderer implements SceneRenderer {
   private readonly matchNotes: InstancedMesh;
   private readonly tapNotes: InstancedMesh;
   private readonly beatBars: InstancedMesh;
+  private readonly holdTrailBuffer: DynamicGeometryBuffer;
+  private readonly holdTrailMesh: Mesh;
+  private readonly holdStarts: InstancedMesh;
+  private readonly holdEnds: InstancedMesh;
+  private readonly holdReleases: InstancedMesh;
   private readonly tempMatrix = new Matrix4();
   private readonly tempPosition = new Vector3();
   private readonly tempQuaternion = new Quaternion();
@@ -409,6 +490,22 @@ class ThreeSceneRenderer implements SceneRenderer {
         0.014,
         0.18,
       ),
+      createNoteBodyMaterial(),
+    );
+    this.holdTrailBuffer = new DynamicGeometryBuffer({
+      maxVertices: 32768,
+      maxIndices: 98304,
+    });
+    this.holdTrailMesh = this.addMesh(
+      this.highwayGroup,
+      this.holdTrailBuffer.geometry,
+      this.trackMaterial(createTrailMaterial()),
+    );
+    this.holdTrailMesh.frustumCulled = false;
+    this.holdStarts = this.createNoteInstances(createTapGeometry(), createNoteBodyMaterial());
+    this.holdEnds = this.createNoteInstances(createHoldEndCapGeometry(), createNoteBodyMaterial());
+    this.holdReleases = this.createNoteInstances(
+      createHoldReleaseGeometry(),
       createNoteBodyMaterial(),
     );
     if (this.timeline) {
@@ -558,8 +655,10 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private updateSceneForTime(): void {
+    const advanced = this.notes.length > 0 ? advancedNotesAt(this.notes, this.currentTime) : [];
     this.updateFlowRows();
     this.updateNotes();
+    this.updateHolds(advanced);
   }
 
   private updateFlowRows(): void {
@@ -639,6 +738,218 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.commitNoteInstances(this.matchNotes, matchCount);
     this.commitNoteInstances(this.tapNotes, tapCount);
     this.commitNoteInstances(this.beatBars, beatCount);
+  }
+
+  private updateHolds(placements: readonly AdvancedPlacement[]): void {
+    this.holdTrailBuffer.reset();
+    let startCount = 0;
+    let endCount = 0;
+    let releaseCount = 0;
+
+    for (const placement of placements) {
+      if (placement.kind !== "hold") continue;
+      for (const segment of placement.segments) {
+        this.appendHoldSegment(segment);
+      }
+      if (placement.startVisible && startCount < NOTE_INSTANCE_CAPACITY) {
+        this.setLaneInstance(
+          this.holdStarts,
+          startCount,
+          placement.start.laneX,
+          placement.start.localZ,
+          placement.start.color,
+          0.107,
+          0,
+        );
+        startCount += 1;
+      }
+      if (placement.endVisible) {
+        const yaw = this.getHoldEndYaw(placement);
+        if (placement.release) {
+          if (releaseCount < NOTE_INSTANCE_CAPACITY) {
+            this.setLaneInstance(
+              this.holdReleases,
+              releaseCount,
+              placement.end.laneX,
+              placement.end.localZ,
+              placement.end.color,
+              HOLD_CAP_CENTER_LIFT,
+              yaw,
+            );
+            releaseCount += 1;
+          }
+        } else if (endCount < NOTE_INSTANCE_CAPACITY) {
+          this.setLaneInstance(
+            this.holdEnds,
+            endCount,
+            placement.end.laneX,
+            placement.end.localZ,
+            placement.end.color,
+            HOLD_CAP_CENTER_LIFT,
+            yaw,
+          );
+          endCount += 1;
+        }
+      }
+    }
+
+    this.holdTrailBuffer.commit();
+    this.commitNoteInstances(this.holdStarts, startCount);
+    this.commitNoteInstances(this.holdEnds, endCount);
+    this.commitNoteInstances(this.holdReleases, releaseCount);
+  }
+
+  private setLaneInstance(
+    mesh: InstancedMesh,
+    index: number,
+    x: number,
+    localZ: number,
+    color: TimelineNoteColor,
+    offsetY: number,
+    yaw: number,
+  ): void {
+    const radius = SCENE_LAYOUT.highwayCurveRadius;
+    const under = Math.max(0.0001, radius * radius - x * x);
+    const angle = Math.atan(-x / Math.sqrt(under));
+    this.tempPosition.set(x, highwayCurveY(x, radius) + offsetY, localZ);
+    this.tempEuler.set(0, yaw, angle);
+    this.tempQuaternion.setFromEuler(this.tempEuler);
+    this.tempMatrix.compose(this.tempPosition, this.tempQuaternion, this.tempScale);
+    mesh.setMatrixAt(index, this.tempMatrix);
+    this.tempColor.set(NOTE_COLORS[color]);
+    mesh.setColorAt(index, this.tempColor);
+  }
+
+  private getHoldEndYaw(placement: HoldPlacement): number {
+    const last = placement.segments[placement.segments.length - 1];
+    if (!last) return 0;
+    const previousProgress = Math.max(last.visibleStart, last.visibleEnd - 0.05);
+    const previous = sampleHoldSegment(last, previousProgress);
+    const end = sampleHoldSegment(last, last.visibleEnd);
+    const dx = end.x - previous.x;
+    const dz = end.localZ - previous.localZ;
+    if (Math.hypot(dx, dz) < 0.00001) return 0;
+    return Math.atan2(-dx, -dz);
+  }
+
+  private appendHoldSegment(segment: HoldSegmentPlacement): void {
+    const [r, g, b] = NOTE_COLOR_RGB[segment.color];
+    const sideShade = 0.82;
+    const sr = r * sideShade;
+    const sg = g * sideShade;
+    const sb = b * sideShade;
+    const radius = SCENE_LAYOUT.highwayCurveRadius;
+    const halfWidth = HOLD_TRAIL_BAR_WIDTH / 2;
+    const span = Math.max(0, segment.visibleEnd - segment.visibleStart);
+    if (!(span > 0)) return;
+    const steps = Math.max(2, Math.ceil(span * 18));
+
+    interface RibbonSample {
+      topL: number;
+      topR: number;
+      sideLT: number;
+      sideLB: number;
+      sideRT: number;
+      sideRB: number;
+    }
+
+    const createSample = (progress: number): RibbonSample => {
+      const sample = sampleHoldSegment(segment, progress);
+      const leftX = sample.x - halfWidth;
+      const rightX = sample.x + halfWidth;
+      const leftBase = highwayCurveY(leftX, radius);
+      const rightBase = highwayCurveY(rightX, radius);
+      const leftNormal = createHighwayNormal(leftX, radius);
+      const rightNormal = createHighwayNormal(rightX, radius);
+      const z = sample.localZ;
+      const topL = this.holdTrailBuffer.addVertex(
+        leftX,
+        leftBase + HOLD_TRAIL_TOP_LIFT,
+        z,
+        leftNormal[0],
+        leftNormal[1],
+        leftNormal[2],
+        r,
+        g,
+        b,
+      );
+      const topR = this.holdTrailBuffer.addVertex(
+        rightX,
+        rightBase + HOLD_TRAIL_TOP_LIFT,
+        z,
+        rightNormal[0],
+        rightNormal[1],
+        rightNormal[2],
+        r,
+        g,
+        b,
+      );
+      const sideLT = this.holdTrailBuffer.addVertex(
+        leftX,
+        leftBase + HOLD_TRAIL_TOP_LIFT,
+        z,
+        -1,
+        0,
+        0,
+        sr,
+        sg,
+        sb,
+      );
+      const sideLB = this.holdTrailBuffer.addVertex(
+        leftX,
+        leftBase + HOLD_TRAIL_BOTTOM_LIFT,
+        z,
+        -1,
+        0,
+        0,
+        sr,
+        sg,
+        sb,
+      );
+      const sideRT = this.holdTrailBuffer.addVertex(
+        rightX,
+        rightBase + HOLD_TRAIL_TOP_LIFT,
+        z,
+        1,
+        0,
+        0,
+        sr,
+        sg,
+        sb,
+      );
+      const sideRB = this.holdTrailBuffer.addVertex(
+        rightX,
+        rightBase + HOLD_TRAIL_BOTTOM_LIFT,
+        z,
+        1,
+        0,
+        0,
+        sr,
+        sg,
+        sb,
+      );
+      return { topL, topR, sideLT, sideLB, sideRT, sideRB };
+    };
+
+    let previous = createSample(segment.visibleStart);
+    for (let step = 1; step <= steps; step += 1) {
+      const progress = segment.visibleStart + (span * step) / steps;
+      const current = createSample(progress);
+      this.holdTrailBuffer.addQuad(previous.topL, previous.topR, current.topR, current.topL);
+      this.holdTrailBuffer.addQuad(
+        previous.sideLT,
+        current.sideLT,
+        current.sideLB,
+        previous.sideLB,
+      );
+      this.holdTrailBuffer.addQuad(
+        previous.sideRT,
+        previous.sideRB,
+        current.sideRB,
+        current.sideRT,
+      );
+      previous = current;
+    }
   }
 
   private commitNoteInstances(mesh: InstancedMesh, count: number): void {
