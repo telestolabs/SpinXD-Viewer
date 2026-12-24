@@ -51,7 +51,6 @@ import {
   sampleHoldSegment,
   type AdvancedPlacement,
   type BeatHoldPlacement,
-  type HoldPlacement,
   type HoldSegmentPlacement,
   type ZonePlacement,
 } from "./advanced-notes.js";
@@ -919,12 +918,10 @@ class ThreeSceneRenderer implements SceneRenderer {
           placement.start.localZ,
           NOTE_COLORS[placement.start.color],
           0.107,
-          0,
         );
         startCount += 1;
       }
       if (placement.endVisible) {
-        const yaw = this.getHoldEndYaw(placement);
         if (placement.release) {
           if (releaseCount < NOTE_INSTANCE_CAPACITY) {
             this.setLaneInstance(
@@ -934,7 +931,6 @@ class ThreeSceneRenderer implements SceneRenderer {
               placement.end.localZ,
               HOLD_RELEASE_COLORS[placement.end.color],
               HOLD_RELEASE_CENTER_LIFT,
-              yaw,
             );
             releaseCount += 1;
           }
@@ -946,7 +942,6 @@ class ThreeSceneRenderer implements SceneRenderer {
             placement.end.localZ,
             NOTE_COLORS[placement.end.color],
             HOLD_CAP_CENTER_LIFT,
-            yaw,
           );
           endCount += 1;
         }
@@ -966,30 +961,17 @@ class ThreeSceneRenderer implements SceneRenderer {
     localZ: number,
     colorHex: string,
     offsetY: number,
-    yaw: number,
   ): void {
     const radius = SCENE_LAYOUT.highwayCurveRadius;
     const under = Math.max(0.0001, radius * radius - x * x);
     const angle = Math.atan(-x / Math.sqrt(under));
     this.tempPosition.set(x, highwayCurveY(x, radius) + offsetY, localZ);
-    this.tempEuler.set(0, yaw, angle);
+    this.tempEuler.set(0, 0, angle);
     this.tempQuaternion.setFromEuler(this.tempEuler);
     this.tempMatrix.compose(this.tempPosition, this.tempQuaternion, this.tempScale);
     mesh.setMatrixAt(index, this.tempMatrix);
     this.tempColor.set(colorHex);
     mesh.setColorAt(index, this.tempColor);
-  }
-
-  private getHoldEndYaw(placement: HoldPlacement): number {
-    const last = placement.segments[placement.segments.length - 1];
-    if (!last) return 0;
-    const previousProgress = Math.max(last.visibleStart, last.visibleEnd - 0.05);
-    const previous = sampleHoldSegment(last, previousProgress);
-    const end = sampleHoldSegment(last, last.visibleEnd);
-    const dx = end.x - previous.x;
-    const dz = end.localZ - previous.localZ;
-    if (Math.hypot(dx, dz) < 0.00001) return 0;
-    return Math.atan2(-dx, -dz);
   }
 
   private appendHoldSegment(segment: HoldSegmentPlacement): void {
