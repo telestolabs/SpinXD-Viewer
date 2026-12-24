@@ -104,9 +104,20 @@ const ZONE_CELL_COUNT = 5;
 const BEAT_HOLD_BAR_WIDTH = SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR;
 const BEAT_HOLD_BEAM_BOTTOM_LIFT = 0.014;
 const BEAT_HOLD_BEAM_TOP_LIFT = 0.085;
+const BEAT_HOLD_RELEASE_LIFT = BEAT_HOLD_BEAM_TOP_LIFT + 0.035;
 const BEAT_HOLD_END_DEPTH = 0.22;
 const BEAT_HOLD_END_HEIGHT = 0.145;
 const BEAT_HOLD_RELEASE_COLOR = "#e6ffcc";
+const NOTE_APPROACH_SPEED = SCENE_LAYOUT.noteApproachDistance / SCENE_LAYOUT.noteApproachTime;
+const WHEEL_CONTACT_BASE_LIFT = ZONE_BAND_TOP_LIFT;
+const WHEEL_CONTACT_BASE_EXTENSION = 0.016;
+const WHEEL_CONTACT_EXTENSION_PER_LIFT = 2.15;
+const nearClipExtensionForLift = (lift: number): number =>
+  Math.max(
+    0,
+    WHEEL_CONTACT_BASE_EXTENSION +
+      (lift - WHEEL_CONTACT_BASE_LIFT) * WHEEL_CONTACT_EXTENSION_PER_LIFT,
+  );
 const ZONE_COLORS = {
   spinLeft: "#55f7d2",
   spinRight: "#b07cff",
@@ -961,9 +972,15 @@ class ThreeSceneRenderer implements SceneRenderer {
     const sb = b * sideShade;
     const radius = SCENE_LAYOUT.highwayCurveRadius;
     const halfWidth = HOLD_TRAIL_BAR_WIDTH / 2;
-    const span = Math.max(0, segment.visibleEnd - segment.visibleStart);
-    if (!(span > 0)) return;
-    const steps = Math.max(2, Math.ceil(span * 18));
+    let visibleStart = segment.visibleStart;
+    const span = segment.end.time - segment.start.time;
+    if (segment.start.time < this.currentTime && span > 0) {
+      const extension = nearClipExtensionForLift(HOLD_TRAIL_TOP_LIFT);
+      visibleStart = Math.max(0, visibleStart - extension / (NOTE_APPROACH_SPEED * span));
+    }
+    const visibleSpan = Math.max(0, segment.visibleEnd - visibleStart);
+    if (!(visibleSpan > 0)) return;
+    const steps = Math.max(2, Math.ceil(visibleSpan * 18));
 
     interface RibbonSample {
       topL: number;
@@ -1052,9 +1069,9 @@ class ThreeSceneRenderer implements SceneRenderer {
       return { topL, topR, sideLT, sideLB, sideRT, sideRB };
     };
 
-    let previous = createSample(segment.visibleStart);
+    let previous = createSample(visibleStart);
     for (let step = 1; step <= steps; step += 1) {
-      const progress = segment.visibleStart + (span * step) / steps;
+      const progress = visibleStart + (visibleSpan * step) / steps;
       const current = createSample(progress);
       this.holdTrailBuffer.addQuad(previous.topL, previous.topR, current.topR, current.topL);
       this.holdTrailBuffer.addQuad(
@@ -1093,8 +1110,11 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private appendBeatHoldBeam(placement: BeatHoldPlacement): void {
-    const zNear = approachLocalZAt(placement.visibleStartTime, this.currentTime);
+    const zNearBase = approachLocalZAt(placement.visibleStartTime, this.currentTime);
     const zFar = approachLocalZAt(placement.visibleEndTime, this.currentTime);
+    const nearClipExtension =
+      placement.startTime < this.currentTime ? nearClipExtensionForLift(BEAT_HOLD_RELEASE_LIFT) : 0;
+    const zNear = zNearBase + nearClipExtension;
     const depth = zNear - zFar;
     if (!(depth > 0)) return;
     const radius = SCENE_LAYOUT.highwayCurveRadius;
@@ -1261,8 +1281,13 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private appendZoneBand(placement: ZonePlacement): void {
-    const zNear = approachLocalZAt(placement.visibleStartTime, this.currentTime);
+    const zNearBase = approachLocalZAt(placement.visibleStartTime, this.currentTime);
     const zFar = approachLocalZAt(placement.visibleEndTime, this.currentTime);
+    const nearClipExtension =
+      placement.startTime < this.currentTime
+        ? nearClipExtensionForLift(ZONE_BAND_TOP_LIFT + ZONE_ARROW_LIFT)
+        : 0;
+    const zNear = zNearBase + nearClipExtension;
     const depth = zNear - zFar;
     if (!(depth > 0)) return;
     const radius = SCENE_LAYOUT.highwayCurveRadius;
