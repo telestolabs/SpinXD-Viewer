@@ -97,6 +97,13 @@ const HOLD_TRAIL_BOTTOM_LIFT = 0.025;
 const HOLD_TRAIL_TOP_LIFT = 0.13;
 const HOLD_CAP_HEIGHT = 0.105;
 const HOLD_CAP_CENTER_LIFT = HOLD_TRAIL_BOTTOM_LIFT + HOLD_CAP_HEIGHT / 2;
+const HOLD_RELEASE_HEIGHT = 0.07;
+const HOLD_RELEASE_BOTTOM_LIFT = HOLD_TRAIL_TOP_LIFT + 0.004;
+const HOLD_RELEASE_CENTER_LIFT = HOLD_RELEASE_BOTTOM_LIFT + HOLD_RELEASE_HEIGHT / 2;
+const HOLD_RELEASE_COLORS: Record<TimelineNoteColor, string> = {
+  blue: "#cfeaff",
+  red: "#ffd0de",
+};
 const ZONE_BAND_TOP_LIFT = 0.048;
 const ZONE_ARROW_LIFT = 0.014;
 const ZONE_BAND_WIDTH_FACTOR = 0.94;
@@ -437,22 +444,42 @@ const createHoldEndCapGeometry = (): BufferGeometry => {
   return geometry;
 };
 
+const createHoldReleaseChevronShape = (
+  width: number,
+  bandDepth: number,
+  thickness: number,
+  centerY: number,
+): Shape => {
+  const half = width / 2;
+  const front = centerY + bandDepth / 2;
+  const back = centerY - bandDepth / 2;
+  const shape = new Shape();
+  shape.moveTo(-half, back);
+  shape.lineTo(0, front);
+  shape.lineTo(half, back);
+  shape.lineTo(half, back - thickness);
+  shape.lineTo(0, front - thickness);
+  shape.lineTo(-half, back - thickness);
+  shape.closePath();
+  return shape;
+};
+
 const createHoldReleaseGeometry = (): BufferGeometry => {
   const width = HOLD_TRAIL_BAR_WIDTH * 0.86;
-  const depth = 0.32;
-  const shape = new Shape();
-  shape.moveTo(0, depth / 2);
-  shape.lineTo(width / 2, -depth / 2);
-  shape.lineTo(0, -0.06);
-  shape.lineTo(-width / 2, -depth / 2);
-  shape.closePath();
-  const geometry = new ExtrudeGeometry(shape, {
-    depth: HOLD_CAP_HEIGHT - 0.044,
+  const bandDepth = 0.34;
+  const thickness = 0.11;
+  const spacing = 0.42;
+  const shapes = [
+    createHoldReleaseChevronShape(width, bandDepth, thickness, -spacing / 2),
+    createHoldReleaseChevronShape(width, bandDepth, thickness, spacing / 2),
+  ];
+  const geometry = new ExtrudeGeometry(shapes, {
+    depth: HOLD_RELEASE_HEIGHT - 0.028,
     bevelEnabled: true,
     bevelSegments: 2,
     steps: 1,
-    bevelSize: 0.016,
-    bevelThickness: 0.022,
+    bevelSize: 0.012,
+    bevelThickness: 0.014,
     curveSegments: 4,
   });
   geometry.rotateX(-Math.PI / 2);
@@ -612,7 +639,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.holdEnds = this.createNoteInstances(createHoldEndCapGeometry(), createNoteBodyMaterial());
     this.holdReleases = this.createNoteInstances(
       createHoldReleaseGeometry(),
-      createNoteBodyMaterial(),
+      new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, toneMapped: false }),
     );
     this.zoneBuffer = new DynamicGeometryBuffer({
       maxVertices: 16384,
@@ -889,7 +916,7 @@ class ThreeSceneRenderer implements SceneRenderer {
           startCount,
           placement.start.laneX,
           placement.start.localZ,
-          placement.start.color,
+          NOTE_COLORS[placement.start.color],
           0.107,
           0,
         );
@@ -904,8 +931,8 @@ class ThreeSceneRenderer implements SceneRenderer {
               releaseCount,
               placement.end.laneX,
               placement.end.localZ,
-              placement.end.color,
-              HOLD_CAP_CENTER_LIFT,
+              HOLD_RELEASE_COLORS[placement.end.color],
+              HOLD_RELEASE_CENTER_LIFT,
               yaw,
             );
             releaseCount += 1;
@@ -916,7 +943,7 @@ class ThreeSceneRenderer implements SceneRenderer {
             endCount,
             placement.end.laneX,
             placement.end.localZ,
-            placement.end.color,
+            NOTE_COLORS[placement.end.color],
             HOLD_CAP_CENTER_LIFT,
             yaw,
           );
@@ -936,7 +963,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     index: number,
     x: number,
     localZ: number,
-    color: TimelineNoteColor,
+    colorHex: string,
     offsetY: number,
     yaw: number,
   ): void {
@@ -948,7 +975,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.tempQuaternion.setFromEuler(this.tempEuler);
     this.tempMatrix.compose(this.tempPosition, this.tempQuaternion, this.tempScale);
     mesh.setMatrixAt(index, this.tempMatrix);
-    this.tempColor.set(NOTE_COLORS[color]);
+    this.tempColor.set(colorHex);
     mesh.setColorAt(index, this.tempColor);
   }
 
