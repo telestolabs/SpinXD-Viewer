@@ -9,9 +9,11 @@ import {
   type SceneRenderer,
 } from "spinxd-viewer";
 
-import fixtureData from "../../../packages/chart/test/fixtures/timeline/timing-changes.timeline.json";
+import allNotesData from "../../../packages/chart/test/fixtures/timeline/format0-all-notes.timeline.json";
+import timingChangesData from "../../../packages/chart/test/fixtures/timeline/timing-changes.timeline.json";
 
 const canvas = document.querySelector<HTMLCanvasElement>("[data-testid='scene-canvas']");
+const fixtureSelect = document.querySelector<HTMLSelectElement>("[data-testid='fixture']");
 const scrub = document.querySelector<HTMLInputElement>("[data-testid='scrub']");
 const playButton = document.querySelector<HTMLButtonElement>("[data-testid='play']");
 const currentTimeOutput = document.querySelector<HTMLOutputElement>("[data-testid='current-time']");
@@ -21,6 +23,7 @@ const errorPanel = document.querySelector<HTMLElement>("[data-testid='error']");
 
 if (
   !canvas ||
+  !fixtureSelect ||
   !scrub ||
   !playButton ||
   !currentTimeOutput ||
@@ -44,7 +47,31 @@ const requireTimeline = (value: unknown): Timeline => {
   return result.timeline;
 };
 
-const timeline = requireTimeline(fixtureData);
+const FIXTURES = [
+  {
+    id: "timing-changes",
+    label: "Tempo Garden - basic notes",
+    timeline: requireTimeline(timingChangesData),
+  },
+  {
+    id: "all-notes",
+    label: "Synthetic Circuit - all note types",
+    timeline: requireTimeline(allNotesData),
+  },
+] as const;
+
+type FixtureId = (typeof FIXTURES)[number]["id"];
+
+const DEFAULT_FIXTURE: FixtureId = "timing-changes";
+
+const isFixtureId = (value: string | null): value is FixtureId =>
+  FIXTURES.some((fixture) => fixture.id === value);
+
+const getFixture = (id: FixtureId): (typeof FIXTURES)[number] => {
+  const fixture = FIXTURES.find((entry) => entry.id === id);
+  if (!fixture) throw new Error(`Unknown fixture: ${id}`);
+  return fixture;
+};
 
 const computeFixtureDuration = (value: Timeline): number => {
   let latest = 0;
@@ -62,13 +89,17 @@ const computeFixtureDuration = (value: Timeline): number => {
   return Math.max(1, Math.ceil(latest + 1));
 };
 
-const duration = computeFixtureDuration(timeline);
-scrub.min = "0";
-scrub.max = duration.toFixed(2);
-scrub.step = "0.01";
-scrub.value = "0";
-totalTime.textContent = `${duration.toFixed(2)} s`;
-status.textContent = `${VIEWER_PACKAGE_NAME} linked · shared Timeline v${TIMELINE_SCHEMA_VERSION} · ${timeline.metadata.title}`;
+for (const fixture of FIXTURES) {
+  const option = document.createElement("option");
+  option.value = fixture.id;
+  option.textContent = fixture.label;
+  fixtureSelect.append(option);
+}
+
+const requestedFixture = new URLSearchParams(window.location.search).get("fixture");
+let fixtureId: FixtureId = isFixtureId(requestedFixture) ? requestedFixture : DEFAULT_FIXTURE;
+let timeline = getFixture(fixtureId).timeline;
+let duration = computeFixtureDuration(timeline);
 
 let renderer: SceneRenderer | null = null;
 let audioContext: AudioContext | null = null;
@@ -191,15 +222,60 @@ const handlePlayClick = async (): Promise<void> => {
   }
 };
 
+const resetTransport = (): void => {
+  stopLoop();
+  transport?.destroy();
+  transport = null;
+  if (audioContext && audioContext.state !== "closed") {
+    void audioContext.close();
+  }
+  audioContext = null;
+};
+
+const updateFixtureUrl = (id: FixtureId): void => {
+  const url = new URL(window.location.href);
+  if (id === DEFAULT_FIXTURE) {
+    url.searchParams.delete("fixture");
+  } else {
+    url.searchParams.set("fixture", id);
+  }
+  window.history.replaceState(null, "", url);
+};
+
+const applyFixture = (id: FixtureId, updateUrl: boolean): void => {
+  fixtureId = id;
+  resetTransport();
+  const fixture = getFixture(id);
+  timeline = fixture.timeline;
+  duration = computeFixtureDuration(timeline);
+  scrub.min = "0";
+  scrub.max = duration.toFixed(2);
+  scrub.step = "0.01";
+  scrub.value = "0";
+  totalTime.textContent = `${duration.toFixed(2)} s`;
+  status.textContent = `${VIEWER_PACKAGE_NAME} linked · shared Timeline v${TIMELINE_SCHEMA_VERSION} · ${timeline.metadata.title}`;
+  fixtureSelect.value = id;
+  if (renderer) {
+    renderer.setTimeline(timeline);
+  }
+  if (updateUrl) updateFixtureUrl(id);
+  updatePlayButton();
+  renderCurrentTime();
+};
+
 try {
   renderer = createSceneRenderer({ canvas });
-  renderer.setTimeline(timeline);
+  applyFixture(fixtureId, false);
+  fixtureSelect.addEventListener("change", () => {
+    const next = fixtureSelect.value;
+    if (isFixtureId(next) && next !== fixtureId) {
+      applyFixture(next, true);
+    }
+  });
   scrub.addEventListener("input", handleScrub);
   playButton.addEventListener("click", () => {
     void handlePlayClick();
   });
-  updatePlayButton();
-  renderCurrentTime();
 } catch (error) {
   errorPanel.hidden = false;
   errorPanel.textContent =
@@ -211,13 +287,7 @@ try {
 window.addEventListener(
   "pagehide",
   () => {
-    stopLoop();
-    transport?.destroy();
-    transport = null;
-    if (audioContext && audioContext.state !== "closed") {
-      void audioContext.close();
-    }
-    audioContext = null;
+    resetTransport();
     renderer?.destroy();
     renderer = null;
   },

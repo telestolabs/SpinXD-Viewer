@@ -54,6 +54,38 @@ test("scrubbing is deterministic and does not accumulate frame time", async ({ p
   expect(later.equals(first)).toBe(true);
 });
 
+test("harness switches to the advanced fixture and scrubs all note types", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/?fixture=all-notes");
+  await expect(page.getByTestId("status")).toContainText("shared Timeline v1");
+  await expect(page.getByTestId("status")).toContainText("Synthetic Circuit");
+  await expect(page.getByTestId("fixture")).toHaveValue("all-notes");
+  await expect(page.getByTestId("error")).toBeHidden();
+
+  const canvas = page.getByTestId("scene-canvas");
+  await expect(canvas).toBeVisible();
+
+  await setScrub(page, 4.4);
+  await expect(page.getByTestId("current-time")).toHaveText("4.40");
+  const first = await canvas.screenshot();
+
+  await setScrub(page, 2.7);
+  const middle = await canvas.screenshot();
+  expect(middle.equals(first)).toBe(false);
+
+  await setScrub(page, 4.4);
+  const second = await canvas.screenshot();
+  expect(second.equals(first)).toBe(true);
+
+  await page.getByTestId("fixture").selectOption("timing-changes");
+  await expect(page.getByTestId("status")).toContainText("Tempo Garden");
+  await expect(page.getByTestId("fixture")).toHaveValue("timing-changes");
+  await expect(page.getByTestId("current-time")).toHaveText("0.00");
+  expect(errors).toEqual([]);
+});
+
 test("resizing the viewport updates the canvas backing size", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await page.goto("/");

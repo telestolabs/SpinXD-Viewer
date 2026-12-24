@@ -45,6 +45,31 @@ body {
   letter-spacing: 0.02em;
 }
 
+.header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.fixture-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #93a7d8;
+  font-size: 0.82rem;
+}
+
+.fixture-select {
+  padding: 4px 6px;
+  border: 1px solid #1c2952;
+  border-radius: 6px;
+  background: #0a1024;
+  color: #e5ecff;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
 .status {
   margin: 0;
   color: #93a7d8;
