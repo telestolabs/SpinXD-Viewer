@@ -92,9 +92,9 @@ const NOTE_COLORS: Record<TimelineNoteColor, string> = {
 };
 const BEAT_BAR_COLOR = "#8dff3a";
 const HOLD_TRAIL_BAR_WIDTH = 0.9;
-const HOLD_TRAIL_BOTTOM_LIFT = 0.025;
-const HOLD_TRAIL_TOP_LIFT = 0.13;
-const HOLD_CAP_HEIGHT = 0.105;
+const HOLD_TRAIL_BOTTOM_LIFT = 0.02;
+const HOLD_TRAIL_TOP_LIFT = 0.095;
+const HOLD_CAP_HEIGHT = 0.12;
 const HOLD_CAP_CENTER_LIFT = HOLD_TRAIL_BOTTOM_LIFT + HOLD_CAP_HEIGHT / 2;
 const HOLD_RELEASE_HEIGHT = 0.07;
 const HOLD_RELEASE_BOTTOM_LIFT = HOLD_TRAIL_TOP_LIFT + 0.004;
@@ -109,8 +109,8 @@ const ZONE_BAND_WIDTH_FACTOR = 0.94;
 const ZONE_CELL_COUNT = 5;
 const BEAT_HOLD_BAR_WIDTH = SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR;
 const BEAT_HOLD_BEAM_BOTTOM_LIFT = 0.014;
-const BEAT_HOLD_BEAM_TOP_LIFT = 0.085;
-const BEAT_HOLD_RELEASE_ARROW_OFFSET = 0.025;
+const BEAT_HOLD_BEAM_TOP_LIFT = 0.055;
+const BEAT_HOLD_RELEASE_ARROW_OFFSET = 0.02;
 const BEAT_HOLD_RELEASE_LIFT = BEAT_HOLD_BEAM_TOP_LIFT + BEAT_HOLD_RELEASE_ARROW_OFFSET;
 const BEAT_HOLD_END_DEPTH = 0.22;
 const BEAT_HOLD_END_HEIGHT = 0.145;
@@ -419,14 +419,19 @@ const createBeatHoldEndGeometry = (): BufferGeometry =>
     BEAT_HOLD_END_HEIGHT,
   );
 
-const createTrailMaterial = (): MeshStandardMaterial =>
-  new MeshStandardMaterial({
+const createTrailMaterial = (opacity = 1): MeshStandardMaterial => {
+  const transparent = opacity < 1;
+  return new MeshStandardMaterial({
     color: "#ffffff",
     vertexColors: true,
     roughness: 0.46,
     metalness: 0.04,
     side: DoubleSide,
+    transparent,
+    opacity,
+    depthWrite: !transparent,
   });
+};
 
 const createHoldEndCapGeometry = (): BufferGeometry => {
   const shape = createRoundedRectShape(HOLD_TRAIL_BAR_WIDTH - 0.04, 0.26, 0.09);
@@ -632,9 +637,10 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.holdTrailMesh = this.addMesh(
       this.highwayGroup,
       this.holdTrailBuffer.geometry,
-      this.trackMaterial(createTrailMaterial()),
+      this.trackMaterial(createTrailMaterial(0.7)),
     );
     this.holdTrailMesh.frustumCulled = false;
+    this.holdTrailMesh.renderOrder = 1;
     this.holdStarts = this.createNoteInstances(createTapGeometry(), createNoteBodyMaterial());
     this.holdEnds = this.createNoteInstances(createHoldEndCapGeometry(), createNoteBodyMaterial());
     this.holdReleases = this.createNoteInstances(
