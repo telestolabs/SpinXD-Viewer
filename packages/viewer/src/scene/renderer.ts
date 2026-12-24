@@ -6,11 +6,13 @@ import {
   DirectionalLight,
   DoubleSide,
   Euler,
+  ExtrudeGeometry,
   Float32BufferAttribute,
   FogExp2,
   Group,
   HemisphereLight,
   InstancedMesh,
+  LatheGeometry,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -18,9 +20,10 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
-  RingGeometry,
   Scene,
+  Shape,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -72,11 +75,11 @@ const isFiniteNumber = (value: number): boolean =>
   typeof value === "number" && Number.isFinite(value);
 
 const NOTE_INSTANCE_CAPACITY = 512;
-const NOTE_LIFT = 0.045;
 const NOTE_COLORS: Record<TimelineNoteColor, string> = {
-  blue: "#3aa8ff",
-  red: "#ff4f86",
+  blue: "#2f9dff",
+  red: "#ff4d82",
 };
+const BEAT_BAR_COLOR = "#8dff3a";
 
 const createArcBandGeometry = (
   innerRadius: number,
@@ -135,6 +138,193 @@ const createCurvedStripGeometry = (
   geometry.computeVertexNormals();
   return geometry;
 };
+
+const createBeatBarStations = (
+  width: number,
+  depth: number,
+  cornerRadius: number,
+  inset: number,
+  across: number,
+  cornerSteps: number,
+): Array<{ x: number; halfDepth: number }> => {
+  const coreHalf = width / 2 - cornerRadius;
+  const cornerCenterDepth = depth / 2 - cornerRadius;
+  const corner = cornerRadius + inset;
+  const fullHalfDepth = depth / 2 + inset;
+  const stations: Array<{ x: number; halfDepth: number }> = [];
+  for (let step = cornerSteps; step >= 1; step -= 1) {
+    const angle = (Math.PI / 2) * (step / cornerSteps);
+    stations.push({
+      x: -coreHalf - corner * Math.sin(angle),
+      halfDepth: cornerCenterDepth + corner * Math.cos(angle),
+    });
+  }
+  for (let step = 0; step <= across; step += 1) {
+    stations.push({
+      x: -coreHalf + (2 * coreHalf * step) / across,
+      halfDepth: fullHalfDepth,
+    });
+  }
+  for (let step = 1; step <= cornerSteps; step += 1) {
+    const angle = (Math.PI / 2) * (step / cornerSteps);
+    stations.push({
+      x: coreHalf + corner * Math.sin(angle),
+      halfDepth: cornerCenterDepth + corner * Math.cos(angle),
+    });
+  }
+  return stations;
+};
+
+const createBeatBarGeometry = (
+  width: number,
+  depth: number,
+  radius: number,
+  lift: number,
+  height: number,
+  across = 24,
+): BufferGeometry => {
+  const cornerRadius = 0.09;
+  const cornerSteps = 5;
+  const bevelSize = 0.022;
+  const bevelThickness = 0.022;
+  const bevelOffset = bevelThickness * (1 - Math.cos(Math.PI / 4));
+  const bevelInset = bevelSize * Math.sin(Math.PI / 4);
+  const layers = [
+    { offset: 0, inset: 0 },
+    { offset: bevelOffset, inset: bevelInset },
+    { offset: bevelThickness, inset: bevelSize },
+    { offset: height - bevelThickness, inset: bevelSize },
+    { offset: height - bevelOffset, inset: bevelInset },
+    { offset: height, inset: 0 },
+  ];
+  const stationsByLayer = layers.map((layer) =>
+    createBeatBarStations(width, depth, cornerRadius, layer.inset, across, cornerSteps),
+  );
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const pushVertex = (x: number, y: number, z: number): number => {
+    positions.push(x, y, z);
+    return positions.length / 3 - 1;
+  };
+  const surfaceY = (x: number, offset: number): number => lift + offset + highwayCurveY(x, radius);
+
+  const ringStarts: number[] = [];
+  for (let layerIndex = 0; layerIndex < layers.length; layerIndex += 1) {
+    const stations = stationsByLayer[layerIndex]!;
+    const offset = layers[layerIndex]!.offset;
+    ringStarts.push(positions.length / 3);
+    for (const station of stations) {
+      pushVertex(station.x, surfaceY(station.x, offset), station.halfDepth);
+    }
+    for (let index = stations.length - 1; index >= 0; index -= 1) {
+      const station = stations[index]!;
+      pushVertex(station.x, surfaceY(station.x, offset), -station.halfDepth);
+    }
+  }
+  const ringCount = stationsByLayer[0]!.length * 2;
+  for (let layerIndex = 0; layerIndex < layers.length - 1; layerIndex += 1) {
+    const lower = ringStarts[layerIndex]!;
+    const upper = ringStarts[layerIndex + 1]!;
+    for (let index = 0; index < ringCount; index += 1) {
+      const next = (index + 1) % ringCount;
+      indices.push(
+        lower + index,
+        lower + next,
+        upper + index,
+        lower + next,
+        upper + next,
+        upper + index,
+      );
+    }
+  }
+
+  const addCap = (layerIndex: number, faceUp: boolean): void => {
+    const stations = stationsByLayer[layerIndex]!;
+    const offset = layers[layerIndex]!.offset;
+    const vertices: number[] = [];
+    for (const station of stations) {
+      const y = surfaceY(station.x, offset);
+      vertices.push(
+        pushVertex(station.x, y, station.halfDepth),
+        pushVertex(station.x, y, -station.halfDepth),
+      );
+    }
+    for (let index = 0; index < stations.length - 1; index += 1) {
+      const front = vertices[index * 2]!;
+      const back = vertices[index * 2 + 1]!;
+      const nextFront = vertices[(index + 1) * 2]!;
+      const nextBack = vertices[(index + 1) * 2 + 1]!;
+      if (faceUp) {
+        indices.push(front, nextFront, back, back, nextFront, nextBack);
+      } else {
+        indices.push(front, back, nextFront, back, nextBack, nextFront);
+      }
+    }
+  };
+  addCap(0, false);
+  addCap(layers.length - 1, true);
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
+const createRoundedRectShape = (width: number, depth: number, radius: number): Shape => {
+  const shape = new Shape();
+  const x = -width / 2;
+  const y = -depth / 2;
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+  shape.lineTo(x + width, y + depth - radius);
+  shape.quadraticCurveTo(x + width, y + depth, x + width - radius, y + depth);
+  shape.lineTo(x + radius, y + depth);
+  shape.quadraticCurveTo(x, y + depth, x, y + depth - radius);
+  shape.lineTo(x, y + radius);
+  shape.quadraticCurveTo(x, y, x + radius, y);
+  return shape;
+};
+
+const createTapGeometry = (): BufferGeometry => {
+  const shape = createRoundedRectShape(0.86, 0.42, 0.1);
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 0.146,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    steps: 1,
+    bevelSize: 0.026,
+    bevelThickness: 0.022,
+    curveSegments: 8,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  geometry.center();
+  return geometry;
+};
+
+const createMatchGeometry = (): BufferGeometry => {
+  const profile = [
+    new Vector2(0, 0),
+    new Vector2(0.22, 0),
+    new Vector2(0.27, 0.045),
+    new Vector2(0.27, 0.135),
+    new Vector2(0.225, 0.18),
+    new Vector2(0.14, 0.18),
+    new Vector2(0, 0.18),
+  ];
+  const geometry = new LatheGeometry(profile, 36);
+  geometry.center();
+  return geometry;
+};
+
+const createNoteBodyMaterial = (): MeshStandardMaterial =>
+  new MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 0.42,
+    metalness: 0.04,
+    side: DoubleSide,
+  });
 
 const getDevicePixelRatio = (): number =>
   typeof window !== "undefined" && typeof window.devicePixelRatio === "number"
@@ -207,35 +397,17 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.highwayGroup = this.buildHighway();
     this.buildWheel();
 
-    const matchGeometry = new RingGeometry(0.16, 0.26, 28);
-    matchGeometry.rotateX(-Math.PI / 2);
-    this.matchNotes = this.createNoteInstances(
-      matchGeometry,
-      new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, toneMapped: false }),
-    );
-    this.tapNotes = this.createNoteInstances(
-      new BoxGeometry(
-        (SCENE_LAYOUT.highwayWidth / SCENE_LAYOUT.highwayLaneCount) * 0.82,
-        0.1,
-        0.66,
-      ),
-      new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, toneMapped: false }),
-    );
+    this.matchNotes = this.createNoteInstances(createMatchGeometry(), createNoteBodyMaterial());
+    this.tapNotes = this.createNoteInstances(createTapGeometry(), createNoteBodyMaterial());
     this.beatBars = this.createNoteInstances(
-      createCurvedStripGeometry(
+      createBeatBarGeometry(
         SCENE_LAYOUT.highwayWidth * 0.94,
-        0.16,
+        0.27,
         SCENE_LAYOUT.highwayCurveRadius,
-        NOTE_LIFT,
-        28,
+        0.014,
+        0.18,
       ),
-      new MeshBasicMaterial({
-        color: "#ffffff",
-        side: DoubleSide,
-        transparent: true,
-        opacity: 0.82,
-        toneMapped: false,
-      }),
+      createNoteBodyMaterial(),
     );
     if (this.timeline) {
       this.selectDifficulty(this.timeline);
@@ -431,7 +603,7 @@ class ThreeSceneRenderer implements SceneRenderer {
         if (beatCount >= NOTE_INSTANCE_CAPACITY) continue;
         this.tempMatrix.makeTranslation(0, 0, placement.localZ);
         this.beatBars.setMatrixAt(beatCount, this.tempMatrix);
-        this.tempColor.set(NOTE_COLORS[placement.color]);
+        this.tempColor.set(BEAT_BAR_COLOR);
         this.beatBars.setColorAt(beatCount, this.tempColor);
         beatCount += 1;
         continue;
@@ -442,7 +614,7 @@ class ThreeSceneRenderer implements SceneRenderer {
       if (count >= NOTE_INSTANCE_CAPACITY) continue;
 
       const x = placement.laneX;
-      const offset = highwayCurveY(x, radius) + NOTE_LIFT + (placement.kind === "tap" ? 0.025 : 0);
+      const offset = highwayCurveY(x, radius) + (placement.kind === "tap" ? 0.107 : 0.1);
       const under = Math.max(0.0001, radius * radius - x * x);
       const angle = Math.atan(-x / Math.sqrt(under));
       this.tempPosition.set(x, offset, placement.localZ);
