@@ -86,6 +86,33 @@ test("harness switches to the advanced fixture and scrubs all note types", async
   expect(errors).toEqual([]);
 });
 
+test("dense readability fixture loads and scrubs deterministically", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/?fixture=dense-notes");
+  await expect(page.getByTestId("status")).toContainText("shared Timeline v1");
+  await expect(page.getByTestId("status")).toContainText("Stress Bloom");
+  await expect(page.getByTestId("fixture")).toHaveValue("dense-notes");
+  await expect(page.getByTestId("error")).toBeHidden();
+
+  const canvas = page.getByTestId("scene-canvas");
+  await expect(canvas).toBeVisible();
+
+  await setScrub(page, 5.5);
+  await expect(page.getByTestId("current-time")).toHaveText("5.50");
+  const first = await canvas.screenshot();
+
+  await setScrub(page, 10.5);
+  const middle = await canvas.screenshot();
+  expect(middle.equals(first)).toBe(false);
+
+  await setScrub(page, 5.5);
+  const second = await canvas.screenshot();
+  expect(second.equals(first)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("resizing the viewport updates the canvas backing size", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await page.goto("/");

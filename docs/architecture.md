@@ -76,7 +76,7 @@ Generator consumes the chart package before the viewer's 0.1.0 release. From chu
 ### Site app
 
 - Provides the standalone previewer experience: open local files, load from URLs and play.
-- The app currently hosts a development scene harness with synthetic fixture Timelines (basic timing fixture and all-note-types fixture), a fixture selector, scrubber, Play/Pause using a generated synthetic click track, and the basic and advanced note rendering passes; later chunks grow it into the public previewer and demo.
+- The app currently hosts a development scene harness with synthetic fixture Timelines (basic timing fixture, all-note-types fixture and dense readability fixture), a fixture selector, scrubber, Play/Pause using a generated synthetic click track, and the basic and advanced note rendering passes; later chunks grow it into the public previewer and demo.
 - Uses original or CC0 demo content with provenance recorded in the repository.
 - Doubles as the manual test bed and public demo.
 - Is a static Vite and TypeScript app with no backend and no uploads.

@@ -10,6 +10,7 @@ import {
 } from "spinxd-viewer";
 
 import allNotesData from "../../../packages/chart/test/fixtures/timeline/format0-all-notes.timeline.json";
+import denseNotesData from "../../../packages/chart/test/fixtures/timeline/dense-notes.timeline.json";
 import timingChangesData from "../../../packages/chart/test/fixtures/timeline/timing-changes.timeline.json";
 
 const canvas = document.querySelector<HTMLCanvasElement>("[data-testid='scene-canvas']");
@@ -57,6 +58,11 @@ const FIXTURES = [
     id: "all-notes",
     label: "Synthetic Circuit - all note types",
     timeline: requireTimeline(allNotesData),
+  },
+  {
+    id: "dense-notes",
+    label: "Stress Bloom - dense readability",
+    timeline: requireTimeline(denseNotesData),
   },
 ] as const;
 
