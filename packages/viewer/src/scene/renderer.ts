@@ -50,6 +50,7 @@ import {
   advancedNotesAt,
   sampleHoldSegment,
   type AdvancedPlacement,
+  type BeatHoldPlacement,
   type HoldPlacement,
   type HoldSegmentPlacement,
   type ZonePlacement,
@@ -100,6 +101,12 @@ const ZONE_BAND_TOP_LIFT = 0.048;
 const ZONE_ARROW_LIFT = 0.014;
 const ZONE_BAND_WIDTH_FACTOR = 0.94;
 const ZONE_CELL_COUNT = 5;
+const BEAT_HOLD_BAR_WIDTH = SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR;
+const BEAT_HOLD_BEAM_BOTTOM_LIFT = 0.014;
+const BEAT_HOLD_BEAM_TOP_LIFT = 0.085;
+const BEAT_HOLD_END_DEPTH = 0.22;
+const BEAT_HOLD_END_HEIGHT = 0.145;
+const BEAT_HOLD_RELEASE_COLOR = "#e6ffcc";
 const ZONE_COLORS = {
   spinLeft: "#55f7d2",
   spinRight: "#b07cff",
@@ -123,6 +130,12 @@ const ZONE_COLOR_RGB: Record<keyof typeof ZONE_COLORS, readonly [number, number,
     scratch: [scratch.r, scratch.g, scratch.b],
   };
 })();
+const toLinearRgb = (hex: string): readonly [number, number, number] => {
+  const color = new Color(hex);
+  return [color.r, color.g, color.b];
+};
+const BEAT_HOLD_COLOR_RGB = toLinearRgb(BEAT_BAR_COLOR);
+const BEAT_HOLD_RELEASE_RGB = toLinearRgb(BEAT_HOLD_RELEASE_COLOR);
 
 const createArcBandGeometry = (
   innerRadius: number,
@@ -379,6 +392,15 @@ const createZoneMaterial = (): MeshBasicMaterial =>
     toneMapped: false,
   });
 
+const createBeatHoldEndGeometry = (): BufferGeometry =>
+  createBeatBarGeometry(
+    BEAT_HOLD_BAR_WIDTH,
+    BEAT_HOLD_END_DEPTH,
+    SCENE_LAYOUT.highwayCurveRadius,
+    BEAT_HOLD_BEAM_BOTTOM_LIFT,
+    BEAT_HOLD_END_HEIGHT,
+  );
+
 const createTrailMaterial = (): MeshStandardMaterial =>
   new MeshStandardMaterial({
     color: "#ffffff",
@@ -461,6 +483,9 @@ class ThreeSceneRenderer implements SceneRenderer {
   private readonly holdReleases: InstancedMesh;
   private readonly zoneBuffer: DynamicGeometryBuffer;
   private readonly zoneMesh: Mesh;
+  private readonly beatHoldBuffer: DynamicGeometryBuffer;
+  private readonly beatHoldMesh: Mesh;
+  private readonly beatHoldEnds: InstancedMesh;
   private readonly tempMatrix = new Matrix4();
   private readonly tempPosition = new Vector3();
   private readonly tempQuaternion = new Quaternion();
@@ -550,6 +575,20 @@ class ThreeSceneRenderer implements SceneRenderer {
       this.trackMaterial(createZoneMaterial()),
     );
     this.zoneMesh.frustumCulled = false;
+    this.beatHoldBuffer = new DynamicGeometryBuffer({
+      maxVertices: 16384,
+      maxIndices: 49152,
+    });
+    this.beatHoldMesh = this.addMesh(
+      this.highwayGroup,
+      this.beatHoldBuffer.geometry,
+      this.trackMaterial(createTrailMaterial()),
+    );
+    this.beatHoldMesh.frustumCulled = false;
+    this.beatHoldEnds = this.createNoteInstances(
+      createBeatHoldEndGeometry(),
+      createNoteBodyMaterial(),
+    );
     if (this.timeline) {
       this.selectDifficulty(this.timeline);
     }
@@ -702,6 +741,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.updateNotes();
     this.updateHolds(advanced);
     this.updateZones(advanced);
+    this.updateBeatHolds(advanced);
   }
 
   private updateFlowRows(): void {
@@ -992,6 +1032,154 @@ class ThreeSceneRenderer implements SceneRenderer {
         current.sideRT,
       );
       previous = current;
+    }
+  }
+
+  private updateBeatHolds(placements: readonly AdvancedPlacement[]): void {
+    this.beatHoldBuffer.reset();
+    let endCount = 0;
+    for (const placement of placements) {
+      if (placement.kind !== "beatHold") continue;
+      this.appendBeatHoldBeam(placement);
+      if (placement.endVisible && !placement.release && endCount < NOTE_INSTANCE_CAPACITY) {
+        const localZ = approachLocalZAt(placement.endTime, this.currentTime);
+        this.tempMatrix.makeTranslation(0, 0, localZ);
+        this.beatHoldEnds.setMatrixAt(endCount, this.tempMatrix);
+        this.tempColor.set(BEAT_BAR_COLOR);
+        this.beatHoldEnds.setColorAt(endCount, this.tempColor);
+        endCount += 1;
+      }
+    }
+    this.beatHoldBuffer.commit();
+    this.commitNoteInstances(this.beatHoldEnds, endCount);
+  }
+
+  private appendBeatHoldBeam(placement: BeatHoldPlacement): void {
+    const zNear = approachLocalZAt(placement.visibleStartTime, this.currentTime);
+    const zFar = approachLocalZAt(placement.visibleEndTime, this.currentTime);
+    const depth = zNear - zFar;
+    if (!(depth > 0)) return;
+    const radius = SCENE_LAYOUT.highwayCurveRadius;
+    const halfWidth = BEAT_HOLD_BAR_WIDTH / 2;
+    const [baseR, baseG, baseB] = BEAT_HOLD_COLOR_RGB;
+    const beamShade = 0.58;
+    const r = baseR * beamShade;
+    const g = baseG * beamShade;
+    const b = baseB * beamShade;
+    const sideShade = 0.82;
+    const sr = r * sideShade;
+    const sg = g * sideShade;
+    const sb = b * sideShade;
+    const across = 24;
+    const top = (x: number, z: number, cr: number, cg: number, cb: number): number => {
+      const normal = createHighwayNormal(x, radius);
+      return this.beatHoldBuffer.addVertex(
+        x,
+        highwayCurveY(x, radius) + BEAT_HOLD_BEAM_TOP_LIFT,
+        z,
+        normal[0],
+        normal[1],
+        normal[2],
+        cr,
+        cg,
+        cb,
+      );
+    };
+    const side = (
+      x: number,
+      z: number,
+      lift: number,
+      nx: number,
+      cr: number,
+      cg: number,
+      cb: number,
+    ): number =>
+      this.beatHoldBuffer.addVertex(x, highwayCurveY(x, radius) + lift, z, nx, 0, 0, cr, cg, cb);
+
+    const nearTop: number[] = [];
+    const farTop: number[] = [];
+    for (let index = 0; index <= across; index += 1) {
+      const x = -halfWidth + (2 * halfWidth * index) / across;
+      nearTop.push(top(x, zNear, r, g, b));
+      farTop.push(top(x, zFar, r, g, b));
+    }
+    for (let index = 0; index < across; index += 1) {
+      const nearLeft = nearTop[index];
+      const nearRight = nearTop[index + 1];
+      const farLeft = farTop[index];
+      const farRight = farTop[index + 1];
+      if (
+        nearLeft !== undefined &&
+        nearRight !== undefined &&
+        farLeft !== undefined &&
+        farRight !== undefined
+      ) {
+        this.beatHoldBuffer.addQuad(nearLeft, nearRight, farRight, farLeft);
+      }
+    }
+
+    for (const direction of [-1, 1] as const) {
+      const edgeX = direction * halfWidth;
+      const nearEdgeTop = side(edgeX, zNear, BEAT_HOLD_BEAM_TOP_LIFT, direction, sr, sg, sb);
+      const farEdgeTop = side(edgeX, zFar, BEAT_HOLD_BEAM_TOP_LIFT, direction, sr, sg, sb);
+      const nearEdgeBottom = side(edgeX, zNear, BEAT_HOLD_BEAM_BOTTOM_LIFT, direction, sr, sg, sb);
+      const farEdgeBottom = side(edgeX, zFar, BEAT_HOLD_BEAM_BOTTOM_LIFT, direction, sr, sg, sb);
+      if (direction === -1) {
+        this.beatHoldBuffer.addQuad(nearEdgeTop, farEdgeTop, farEdgeBottom, nearEdgeBottom);
+      } else {
+        this.beatHoldBuffer.addQuad(nearEdgeTop, nearEdgeBottom, farEdgeBottom, farEdgeTop);
+      }
+    }
+
+    if (placement.release && placement.endVisible) {
+      this.appendBeatHoldReleaseChevrons(zFar, depth);
+    }
+  }
+
+  private appendBeatHoldReleaseChevrons(zFar: number, depth: number): void {
+    const radius = SCENE_LAYOUT.highwayCurveRadius;
+    const halfWidth = BEAT_HOLD_BAR_WIDTH / 2;
+    const [r, g, b] = BEAT_HOLD_RELEASE_RGB;
+    const maxExtent = Math.max(0.4, depth - 0.25);
+    const unit = Math.min(1, maxExtent / 3);
+    const chevronDepth = 1.15 * unit;
+    const spacing = 0.85 * unit;
+    const thickness = chevronDepth * 0.5;
+    const across = 16;
+    const arrowLift = BEAT_HOLD_BEAM_TOP_LIFT + 0.035;
+
+    for (let band = 0; band < 2; band += 1) {
+      const apexZ = zFar + (0.2 + band * spacing) * unit;
+      const outerPoints: number[] = [];
+      const innerPoints: number[] = [];
+      for (let index = 0; index <= across; index += 1) {
+        const x = -halfWidth + (2 * halfWidth * index) / across;
+        const ratio = Math.abs(x) / halfWidth;
+        const farZ = apexZ + ratio * chevronDepth;
+        const nearZ = farZ + thickness;
+        const y = highwayCurveY(x, radius) + arrowLift;
+        const normal = createHighwayNormal(x, radius);
+        outerPoints.push(
+          this.beatHoldBuffer.addVertex(x, y, farZ, normal[0], normal[1], normal[2], r, g, b),
+        );
+        innerPoints.push(
+          this.beatHoldBuffer.addVertex(x, y, nearZ, normal[0], normal[1], normal[2], r, g, b),
+        );
+      }
+      for (let index = 0; index < across; index += 1) {
+        const outerLeft = outerPoints[index];
+        const outerRight = outerPoints[index + 1];
+        const innerLeft = innerPoints[index];
+        const innerRight = innerPoints[index + 1];
+        if (
+          outerLeft !== undefined &&
+          outerRight !== undefined &&
+          innerLeft !== undefined &&
+          innerRight !== undefined
+        ) {
+          this.beatHoldBuffer.addQuad(outerLeft, innerLeft, innerRight, outerRight);
+        }
+      }
     }
   }
 
