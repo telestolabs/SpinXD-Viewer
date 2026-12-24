@@ -29,6 +29,9 @@ export const SCENE_PALETTE = {
     railRoughness: 0.38,
     railMetalness: 0.35,
     railEmissiveIntensity: 0.6,
+    wheelRoughness: 0.4,
+    wheelMetalness: 0.18,
+    wheelGlowEmissiveIntensity: 0.9,
   },
   track: {
     floor: "#080d1f",
@@ -58,11 +61,15 @@ export const SCENE_PALETTE = {
   },
   wheel: {
     casing: "#0a1024",
-    rim: "#101936",
+    rim: "#162144",
+    groove: "#060b18",
+    hub: "#0b132a",
     trim: "#9fb3e3",
     outerGlow: SCENE_BRAND_COLOR,
+    glowCore: "#e6fff8",
     segmentBorder: "#eaf4ff",
-    tick: "#d7e4ff",
+    tick: "#b9c9ed",
+    tickMajor: "#f4f8ff",
     segments: ["blue", "red", "blue", "red", "blue"],
   },
   opacities: {
@@ -73,7 +80,9 @@ export const SCENE_PALETTE = {
     flowAccent: 0.44,
     zoneBand: 0.92,
     trail: 0.7,
-    wheelSegmentBorder: 0.86,
+    wheelSegmentBorder: 0.55,
+    wheelTrim: 0.72,
+    wheelTickMinor: 0.72,
   },
   shading: {
     trailSide: 0.82,

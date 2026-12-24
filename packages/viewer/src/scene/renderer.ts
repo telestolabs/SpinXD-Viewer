@@ -154,32 +154,55 @@ const createAccentMaterial = (options: MeshBasicMaterialParameters = {}): MeshBa
     ...options,
   });
 
-const createArcBandGeometry = (
+const createArcBandShape = (
   innerRadius: number,
   outerRadius: number,
   startAngle: number,
   endAngle: number,
-  steps = 12,
-): BufferGeometry => {
-  const positions: number[] = [];
-  const indices: number[] = [];
+  steps = 24,
+): Shape => {
+  const shape = new Shape();
   for (let step = 0; step <= steps; step += 1) {
     const angle = startAngle + ((endAngle - startAngle) * step) / steps;
-    const sin = Math.sin(angle);
-    const cos = Math.cos(angle);
-    positions.push(sin * outerRadius, cos * outerRadius, 0);
-    positions.push(sin * innerRadius, cos * innerRadius, 0);
+    const x = Math.sin(angle) * outerRadius;
+    const y = Math.cos(angle) * outerRadius;
+    if (step === 0) {
+      shape.moveTo(x, y);
+    } else {
+      shape.lineTo(x, y);
+    }
   }
-  for (let step = 0; step < steps; step += 1) {
-    const outer = step * 2;
-    const inner = outer + 1;
-    const nextOuter = outer + 2;
-    const nextInner = outer + 3;
-    indices.push(outer, inner, nextOuter, inner, nextInner, nextOuter);
+  for (let step = steps; step >= 0; step -= 1) {
+    const angle = startAngle + ((endAngle - startAngle) * step) / steps;
+    shape.lineTo(Math.sin(angle) * innerRadius, Math.cos(angle) * innerRadius);
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
+  shape.closePath();
+  return shape;
+};
+
+const createArcBandSolidGeometry = (
+  innerRadius: number,
+  outerRadius: number,
+  startAngle: number,
+  endAngle: number,
+  depth: number,
+  bevel = 0.02,
+  steps = 24,
+): BufferGeometry => {
+  const bevelDepth = Math.min(bevel, depth / 2);
+  const geometry = new ExtrudeGeometry(
+    createArcBandShape(innerRadius, outerRadius, startAngle, endAngle, steps),
+    {
+      depth: Math.max(0.001, depth - bevelDepth * 2),
+      bevelEnabled: bevelDepth > 0,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: bevelDepth,
+      bevelThickness: bevelDepth,
+      curveSegments: 2,
+    },
+  );
+  geometry.translate(0, 0, -depth / 2);
   return geometry;
 };
 
@@ -1627,120 +1650,259 @@ class ThreeSceneRenderer implements SceneRenderer {
     const segmentOuter = SCENE_LAYOUT.wheelSegmentOuterRadius;
     const casingOuter = SCENE_LAYOUT.wheelCasingOuterRadius;
     const casingInner = SCENE_LAYOUT.wheelCasingInnerRadius;
-
     const wheel = SCENE_PALETTE.wheel;
+    const materials = SCENE_PALETTE.materials;
     const opacities = SCENE_PALETTE.opacities;
+
+    const addArc = (
+      inner: number,
+      outer: number,
+      start: number,
+      end: number,
+      depth: number,
+      bevel: number,
+      z: number,
+      material: Material,
+      steps = 24,
+    ): Mesh => {
+      const mesh = this.addMesh(
+        group,
+        createArcBandSolidGeometry(inner, outer, start, end, depth, bevel, steps),
+        material,
+      );
+      mesh.position.z = z;
+      return mesh;
+    };
 
     const casingMaterial = this.trackMaterial(
       createSurfaceMaterial({
         color: wheel.casing,
-        side: DoubleSide,
+        roughness: materials.wheelRoughness,
+        metalness: materials.wheelMetalness,
       }),
     );
-    const casing = this.addMesh(
-      group,
-      createArcBandGeometry(casingInner, casingOuter, -halfAngle, halfAngle, 28),
-      casingMaterial,
-    );
-    casing.position.z = -0.05;
-
     const rimMaterial = this.trackMaterial(
       createSurfaceMaterial({
         color: wheel.rim,
-        side: DoubleSide,
+        roughness: materials.wheelRoughness,
+        metalness: materials.wheelMetalness,
       }),
     );
-    const rim = this.addMesh(
-      group,
-      createArcBandGeometry(casingInner + 0.09, segmentInner - 0.09, -halfAngle, halfAngle, 24),
-      rimMaterial,
+    const grooveMaterial = this.trackMaterial(
+      createSurfaceMaterial({
+        color: wheel.groove,
+        roughness: materials.wheelRoughness,
+        metalness: materials.wheelMetalness,
+      }),
     );
-    rim.position.z = 0.0;
-
-    const lowerTrimMaterial = this.trackMaterial(
+    const hubMaterial = this.trackMaterial(
+      createSurfaceMaterial({
+        color: wheel.hub,
+        roughness: materials.wheelRoughness,
+        metalness: materials.wheelMetalness,
+      }),
+    );
+    const trimMaterial = this.trackMaterial(
       createAccentMaterial({
         color: wheel.trim,
-        side: DoubleSide,
+        transparent: true,
+        opacity: opacities.wheelTrim,
       }),
     );
-    const lowerTrim = this.addMesh(
-      group,
-      createArcBandGeometry(casingInner, casingInner + 0.07, -halfAngle, halfAngle, 24),
-      lowerTrimMaterial,
-    );
-    lowerTrim.position.z = 0.01;
-
-    const outerGlowMaterial = this.trackMaterial(
-      createAccentMaterial({
+    const glowMaterial = this.trackMaterial(
+      createSurfaceMaterial({
         color: wheel.outerGlow,
-        side: DoubleSide,
+        emissive: wheel.outerGlow,
+        emissiveIntensity: materials.wheelGlowEmissiveIntensity,
+        roughness: 0.3,
+        metalness: 0.08,
       }),
     );
-    const outerGlow = this.addMesh(
-      group,
-      createArcBandGeometry(casingOuter, casingOuter + 0.045, -halfAngle, halfAngle, 24),
-      outerGlowMaterial,
+    const glowCoreMaterial = this.trackMaterial(
+      createAccentMaterial({
+        color: wheel.glowCore,
+      }),
     );
-    outerGlow.position.z = -0.02;
-
-    const segmentCount = 5;
-    const gap = 0.028;
-    const totalAngle = halfAngle * 2 - 0.05;
-    const segmentAngle = (totalAngle - gap * (segmentCount - 1)) / segmentCount;
-    for (let index = 0; index < segmentCount; index += 1) {
-      const start = -halfAngle + 0.025 + index * (segmentAngle + gap);
-      const segmentColor = wheel.segments[index] ?? "blue";
-      const material = this.trackMaterial(
-        createSurfaceMaterial({
-          color: SCENE_PALETTE.notes[segmentColor],
-          side: DoubleSide,
-        }),
-      );
-      const segment = this.addMesh(
-        group,
-        createArcBandGeometry(segmentInner, segmentOuter, start, start + segmentAngle, 12),
-        material,
-      );
-      segment.position.z = 0.02;
-    }
-
     const segmentBorderMaterial = this.trackMaterial(
       createAccentMaterial({
         color: wheel.segmentBorder,
         transparent: true,
         opacity: opacities.wheelSegmentBorder,
-        side: DoubleSide,
       }),
     );
-    const innerBorder = this.addMesh(
-      group,
-      createArcBandGeometry(segmentInner - 0.06, segmentInner - 0.01, -halfAngle, halfAngle, 24),
-      segmentBorderMaterial,
-    );
-    innerBorder.position.z = 0.03;
-    const outerBorder = this.addMesh(
-      group,
-      createArcBandGeometry(segmentOuter + 0.01, segmentOuter + 0.05, -halfAngle, halfAngle, 24),
-      segmentBorderMaterial,
-    );
-    outerBorder.position.z = 0.03;
-
-    const tickMaterial = this.trackMaterial(
+    const tickMinorMaterial = this.trackMaterial(
       createAccentMaterial({
         color: wheel.tick,
+        transparent: true,
+        opacity: opacities.wheelTickMinor,
       }),
     );
-    const tickCount = 15;
-    for (let index = 0; index < tickCount; index += 1) {
-      const angle = -halfAngle * 0.86 + (index * halfAngle * 1.72) / (tickCount - 1);
-      const tick = this.addMesh(
-        group,
-        new BoxGeometry(index === Math.floor(tickCount / 2) ? 0.05 : 0.032, 0.12, 0.01),
-        tickMaterial,
+    const tickMajorMaterial = this.trackMaterial(
+      createAccentMaterial({
+        color: wheel.tickMajor,
+      }),
+    );
+    const segmentMaterials = {
+      blue: this.trackMaterial(
+        createSurfaceMaterial({
+          color: SCENE_PALETTE.notes.blue,
+          roughness: materials.wheelRoughness,
+          metalness: materials.wheelMetalness,
+        }),
+      ),
+      red: this.trackMaterial(
+        createSurfaceMaterial({
+          color: SCENE_PALETTE.notes.red,
+          roughness: materials.wheelRoughness,
+          metalness: materials.wheelMetalness,
+        }),
+      ),
+    };
+
+    // layered body and hub behind the rim
+    addArc(2.18, casingInner, -halfAngle, halfAngle, 0.22, 0.028, -0.06, hubMaterial, 32);
+    addArc(casingInner, casingOuter, -halfAngle, halfAngle, 0.26, 0.032, -0.05, casingMaterial, 32);
+    addArc(
+      casingInner + 0.075,
+      casingOuter - 0.075,
+      -halfAngle + 0.008,
+      halfAngle - 0.008,
+      0.1,
+      0.02,
+      0.03,
+      rimMaterial,
+      32,
+    );
+    addArc(
+      casingInner - 0.08,
+      casingInner - 0.035,
+      -halfAngle + 0.02,
+      halfAngle - 0.02,
+      0.05,
+      0.012,
+      0.045,
+      trimMaterial,
+      28,
+    );
+    addArc(
+      casingInner + 0.005,
+      casingInner + 0.065,
+      -halfAngle,
+      halfAngle,
+      0.055,
+      0.012,
+      0.075,
+      trimMaterial,
+      32,
+    );
+
+    // recessed tick channel and segment bed
+    addArc(
+      2.705,
+      segmentInner - 0.025,
+      -halfAngle + 0.012,
+      halfAngle - 0.012,
+      0.065,
+      0.014,
+      0.055,
+      grooveMaterial,
+      32,
+    );
+    addArc(
+      segmentInner - 0.055,
+      segmentOuter + 0.055,
+      -halfAngle,
+      halfAngle,
+      0.065,
+      0.014,
+      0.045,
+      grooveMaterial,
+      32,
+    );
+    addArc(
+      segmentInner - 0.045,
+      segmentInner - 0.005,
+      -halfAngle,
+      halfAngle,
+      0.04,
+      0.008,
+      0.075,
+      segmentBorderMaterial,
+      32,
+    );
+    addArc(
+      segmentOuter + 0.005,
+      segmentOuter + 0.045,
+      -halfAngle,
+      halfAngle,
+      0.04,
+      0.008,
+      0.075,
+      segmentBorderMaterial,
+      32,
+    );
+
+    // beveled colour wedges seated on the recessed bed
+    const segmentCount = wheel.segments.length;
+    const gap = 0.036;
+    const totalAngle = halfAngle * 2 - 0.05;
+    const segmentAngle = (totalAngle - gap * (segmentCount - 1)) / segmentCount;
+    for (let index = 0; index < segmentCount; index += 1) {
+      const start = -halfAngle + 0.025 + index * (segmentAngle + gap);
+      const segmentColor = wheel.segments[index] ?? "blue";
+      addArc(
+        segmentInner,
+        segmentOuter,
+        start + 0.006,
+        start + segmentAngle - 0.006,
+        0.115,
+        0.022,
+        0.1,
+        segmentMaterials[segmentColor],
+        18,
       );
-      const radius = segmentInner - 0.18;
-      tick.position.set(Math.sin(angle) * radius, Math.cos(angle) * radius, 0.025);
+    }
+
+    // emissive mint rim with a bright core strip
+    addArc(
+      casingOuter - 0.03,
+      casingOuter + 0.035,
+      -halfAngle,
+      halfAngle,
+      0.105,
+      0.02,
+      0.04,
+      glowMaterial,
+      32,
+    );
+    addArc(
+      casingOuter - 0.005,
+      casingOuter + 0.012,
+      -halfAngle + 0.004,
+      halfAngle - 0.004,
+      0.045,
+      0.008,
+      0.07,
+      glowCoreMaterial,
+      32,
+    );
+
+    // radial tick marks in the recessed channel
+    const tickCount = 21;
+    const tickHalfAngle = halfAngle - 0.08;
+    const tickRadius = 2.83;
+    const minorTickGeometry = this.trackGeometry(new BoxGeometry(0.024, 0.095, 0.032));
+    const majorTickGeometry = this.trackGeometry(new BoxGeometry(0.046, 0.155, 0.042));
+    for (let index = 0; index < tickCount; index += 1) {
+      const angle = -tickHalfAngle + (index * tickHalfAngle * 2) / (tickCount - 1);
+      const major = index % 5 === 0;
+      const tick = new Mesh(
+        major ? majorTickGeometry : minorTickGeometry,
+        major ? tickMajorMaterial : tickMinorMaterial,
+      );
+      tick.position.set(Math.sin(angle) * tickRadius, Math.cos(angle) * tickRadius, 0.105);
       tick.rotation.z = -angle;
+      group.add(tick);
     }
   }
 }
