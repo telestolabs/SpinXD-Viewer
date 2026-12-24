@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   SCENE_LAYOUT,
+  approachLocalZAt,
   calculateViewport,
-  flowRowZ,
   highwayCurveY,
   laneCenterX,
+  noteApproachSpeed,
 } from "../../src/scene/layout";
 
 describe("scene layout", () => {
@@ -66,32 +67,16 @@ describe("scene layout", () => {
     expect(() => laneCenterX(0, 4, 0)).toThrow(RangeError);
   });
 
-  it("maps beat phase to deterministic highway flow rows", () => {
-    const far = SCENE_LAYOUT.highwayFarZ;
-    const near = SCENE_LAYOUT.highwayNearZ;
-    const rowCount = SCENE_LAYOUT.flowRowCount;
-    const spacing = (near - far) / rowCount;
-
-    expect(flowRowZ(0, 0)).toBeCloseTo(far, 9);
-    expect(flowRowZ(0, 1)).toBeCloseTo(far + spacing, 9);
-    expect(flowRowZ(1, 0)).toBeCloseTo(far + spacing, 9);
-    expect(flowRowZ(1, rowCount - 1)).toBeCloseTo(far, 9);
-    expect(flowRowZ(0.5, 0)).toBeCloseTo(far + 0.5 * spacing, 9);
-    expect(flowRowZ(-0.5, 0)).toBeCloseTo(far + (rowCount - 0.5) * spacing, 9);
-    expect(flowRowZ(1, 3)).toBeCloseTo(flowRowZ(0, 4), 9);
-    expect(flowRowZ(rowCount, 3)).toBeCloseTo(flowRowZ(0, 3), 9);
-    expect(flowRowZ(2.25, 5)).toBeCloseTo(far + ((5 + 2.25) / rowCount) * (near - far), 9);
-
-    for (let index = 0; index < rowCount; index += 1) {
-      const z = flowRowZ(1.7, index);
-      expect(z).toBeGreaterThanOrEqual(far);
-      expect(z).toBeLessThan(near);
-    }
-
-    expect(() => flowRowZ(Number.NaN, 0)).toThrow(RangeError);
-    expect(() => flowRowZ(0, -1)).toThrow(RangeError);
-    expect(() => flowRowZ(0, 0, 0)).toThrow(RangeError);
-    expect(() => flowRowZ(0, 0, 4, 1, 1)).toThrow(RangeError);
+  it("maps beat times with the same approach speed as notes", () => {
+    const speed = noteApproachSpeed();
+    expect(speed).toBeCloseTo(10, 9);
+    expect(approachLocalZAt(5, 5)).toBe(SCENE_LAYOUT.noteHitZ);
+    expect(approachLocalZAt(5, 4)).toBeCloseTo(SCENE_LAYOUT.noteHitZ - speed, 9);
+    expect(approachLocalZAt(3.5, 5)).toBeCloseTo(SCENE_LAYOUT.noteHitZ + 15, 9);
+    expect(() => approachLocalZAt(Number.NaN, 0)).toThrow(RangeError);
+    expect(() => approachLocalZAt(1, Number.NaN)).toThrow(RangeError);
+    expect(() => noteApproachSpeed(0)).toThrow(RangeError);
+    expect(() => noteApproachSpeed(1, -1)).toThrow(RangeError);
   });
 
   it("curves the highway cross-section like the wheel top", () => {

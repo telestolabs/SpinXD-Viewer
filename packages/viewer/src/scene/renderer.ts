@@ -26,12 +26,18 @@ import {
 } from "three";
 import type { Material, Object3D } from "three";
 
-import { timeToBeat, type Timeline, type TimelineNote, type TimelineNoteColor } from "spinxd-chart";
+import {
+  beatToTime,
+  timeToBeat,
+  type Timeline,
+  type TimelineNote,
+  type TimelineNoteColor,
+} from "spinxd-chart";
 
 import {
   SCENE_LAYOUT,
+  approachLocalZAt,
   calculateViewport,
-  flowRowZ,
   highwayCurveY,
   type SceneViewport,
 } from "./layout.js";
@@ -144,6 +150,8 @@ class ThreeSceneRenderer implements SceneRenderer {
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly flowRows: Mesh[] = [];
+  private flowBaseMaterial: MeshBasicMaterial | null = null;
+  private flowAccentMaterial: MeshBasicMaterial | null = null;
   private readonly highwayGroup: Group;
   private readonly matchNotes: InstancedMesh;
   private readonly tapNotes: InstancedMesh;
@@ -376,14 +384,39 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private updateSceneForTime(): void {
-    const beat = this.timeline ? timeToBeat(this.timeline, this.currentTime) : this.currentTime * 2;
-    for (let index = 0; index < this.flowRows.length; index += 1) {
-      const row = this.flowRows[index];
-      if (row) {
-        row.position.z = flowRowZ(beat, index, this.flowRows.length) - SCENE_LAYOUT.highwayNearZ;
-      }
-    }
+    this.updateFlowRows();
     this.updateNotes();
+  }
+
+  private updateFlowRows(): void {
+    const rowCount = this.flowRows.length;
+    if (rowCount === 0) return;
+    const laneLength = SCENE_LAYOUT.highwayNearZ - SCENE_LAYOUT.highwayFarZ;
+    const startBeat = this.timeline
+      ? Math.max(0, Math.floor(timeToBeat(this.timeline, this.currentTime)))
+      : Math.max(0, Math.floor(this.currentTime * 2));
+    let rowIndex = 0;
+
+    for (let beat = startBeat; rowIndex < rowCount && beat < startBeat + 256; beat += 1) {
+      const beatTime = this.timeline ? beatToTime(this.timeline, beat) : beat * 0.5;
+      const localZ = approachLocalZAt(beatTime, this.currentTime);
+      if (localZ > SCENE_LAYOUT.noteHitZ) continue;
+      if (localZ < -laneLength) break;
+      const row = this.flowRows[rowIndex];
+      if (!row) break;
+      row.visible = true;
+      row.position.z = localZ;
+      row.material =
+        beat % 4 === 0 && this.flowAccentMaterial
+          ? this.flowAccentMaterial
+          : (this.flowBaseMaterial ?? row.material);
+      rowIndex += 1;
+    }
+
+    for (let index = rowIndex; index < rowCount; index += 1) {
+      const row = this.flowRows[index];
+      if (row) row.visible = false;
+    }
   }
 
   private updateNotes(): void {
@@ -590,20 +623,21 @@ class ThreeSceneRenderer implements SceneRenderer {
         side: DoubleSide,
       }),
     );
+    this.flowBaseMaterial = flowMaterial;
+    this.flowAccentMaterial = accentFlowMaterial;
     for (let index = 0; index < SCENE_LAYOUT.flowRowCount; index += 1) {
-      const accent = index % 4 === 0;
       const row = this.addMesh(
         group,
         createCurvedStripGeometry(
           highwayWidth * 0.94,
-          accent ? 0.08 : 0.045,
+          index % 4 === 0 ? 0.08 : 0.045,
           curveRadius,
           0.028,
           28,
         ),
-        accent ? accentFlowMaterial : flowMaterial,
+        flowMaterial,
       );
-      row.position.set(0, 0, -length);
+      row.visible = false;
       this.flowRows.push(row);
     }
     return group;

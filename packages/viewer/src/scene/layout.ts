@@ -5,7 +5,7 @@ export const SCENE_LAYOUT = {
   highwayPitch: 0.09,
   highwayCurveRadius: 6.8,
   highwayLaneCount: 8,
-  flowRowCount: 32,
+  flowRowCount: 48,
   wheelCenterY: -1.51,
   wheelCenterZ: 5.4,
   wheelArcHalfAngle: 0.5,
@@ -18,7 +18,7 @@ export const SCENE_LAYOUT = {
   cameraLookAt: [0, 0.2, -6],
   noteApproachTime: 2,
   noteApproachDistance: 20,
-  noteHitZ: -2.5,
+  noteHitZ: -1.8,
   maxPixelRatio: 2,
 } as const;
 
@@ -89,29 +89,6 @@ export const laneCenterX = (
   return -width / 2 + (laneIndex + 0.5) * laneWidth;
 };
 
-export const flowRowZ = (
-  beat: number,
-  rowIndex: number,
-  rowCount: number = SCENE_LAYOUT.flowRowCount,
-  farZ: number = SCENE_LAYOUT.highwayFarZ,
-  nearZ: number = SCENE_LAYOUT.highwayNearZ,
-): number => {
-  assertFinite(beat, "beat");
-  assertPositiveInteger(rowCount, "rowCount");
-  if (!Number.isInteger(rowIndex) || rowIndex < 0 || rowIndex >= rowCount) {
-    throw new RangeError(`rowIndex must be an integer from 0 to ${rowCount - 1}`);
-  }
-  assertFinite(farZ, "farZ");
-  assertFinite(nearZ, "nearZ");
-  if (nearZ <= farZ) {
-    throw new RangeError("nearZ must be greater than farZ");
-  }
-
-  const span = nearZ - farZ;
-  const wrapped = (((rowIndex + beat) % rowCount) + rowCount) % rowCount;
-  return farZ + (wrapped / rowCount) * span;
-};
-
 export const highwayCurveY = (
   x: number,
   radius: number = SCENE_LAYOUT.highwayCurveRadius,
@@ -156,6 +133,32 @@ export const noteLaneX = (
   width: number = SCENE_LAYOUT.highwayWidth,
 ): number => laneCenterX(noteLaneIndex(column, color, laneCount), laneCount, width);
 
+export const noteApproachSpeed = (
+  approachTime: number = SCENE_LAYOUT.noteApproachTime,
+  approachDistance: number = SCENE_LAYOUT.noteApproachDistance,
+): number => {
+  assertFinite(approachTime, "approachTime");
+  assertFinite(approachDistance, "approachDistance");
+  if (approachTime <= 0) {
+    throw new RangeError("approachTime must be greater than 0");
+  }
+  if (approachDistance < 0) {
+    throw new RangeError("approachDistance must be at least 0");
+  }
+  return approachDistance / approachTime;
+};
+
+export const approachLocalZAt = (
+  eventTime: number,
+  currentTime: number,
+  approachTime: number = SCENE_LAYOUT.noteApproachTime,
+  approachDistance: number = SCENE_LAYOUT.noteApproachDistance,
+): number => {
+  assertFinite(eventTime, "eventTime");
+  assertFinite(currentTime, "currentTime");
+  return SCENE_LAYOUT.noteHitZ - ((eventTime - currentTime) / approachTime) * approachDistance;
+};
+
 export interface NoteApproachState {
   visible: boolean;
   progress: number;
@@ -182,6 +185,6 @@ export const noteApproachAt = (
   return {
     visible: progress >= 0 && progress <= 1,
     progress,
-    localZ: SCENE_LAYOUT.noteHitZ - progress * approachDistance,
+    localZ: approachLocalZAt(noteTime, currentTime, approachTime, approachDistance),
   };
 };

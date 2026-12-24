@@ -84,6 +84,17 @@ describe("note approach positions", () => {
     expect(() => noteApproachAt(1, 0, 0)).toThrow(RangeError);
     expect(() => noteApproachAt(1, 0, 1, -1)).toThrow(RangeError);
   });
+
+  it("keeps beat lines and notes at identical local positions for the same time", () => {
+    const beatTime = 7.45;
+    const currentTime = 5.25;
+    const noteState = noteApproachAt(beatTime, currentTime);
+    expect(noteApproachAt(beatTime - 0.25, currentTime).localZ - noteState.localZ).toBeCloseTo(
+      (0.25 / SCENE_LAYOUT.noteApproachTime) * SCENE_LAYOUT.noteApproachDistance,
+      9,
+    );
+    expect(noteApproachAt(beatTime, currentTime + 0.5).localZ - noteState.localZ).toBeCloseTo(5, 9);
+  });
 });
 
 describe("basicNotesAt", () => {
