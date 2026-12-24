@@ -456,6 +456,44 @@ const createHighwayNormal = (x: number, radius: number): readonly [number, numbe
   return [slope / length, 1 / length, 0];
 };
 
+interface PlanarPoint {
+  x: number;
+  z: number;
+}
+
+const clipPolygonZ = (
+  points: readonly PlanarPoint[],
+  minZ: number,
+  maxZ: number,
+): PlanarPoint[] => {
+  const clipBoundary = (
+    input: readonly PlanarPoint[],
+    boundary: number,
+    keepAbove: boolean,
+  ): PlanarPoint[] => {
+    const output: PlanarPoint[] = [];
+    for (let index = 0; index < input.length; index += 1) {
+      const current = input[index];
+      const previous = input[(index + input.length - 1) % input.length];
+      if (!current || !previous) continue;
+      const currentInside = keepAbove ? current.z >= boundary : current.z <= boundary;
+      const previousInside = keepAbove ? previous.z >= boundary : previous.z <= boundary;
+      if (currentInside !== previousInside) {
+        const delta = current.z - previous.z;
+        const t = delta === 0 ? 0 : (boundary - previous.z) / delta;
+        output.push({
+          x: previous.x + (current.x - previous.x) * t,
+          z: boundary,
+        });
+      }
+      if (currentInside) output.push(current);
+    }
+    return output;
+  };
+  const belowMax = clipBoundary(points, maxZ, false);
+  return belowMax.length >= 3 ? clipBoundary(belowMax, minZ, true) : [];
+};
+
 const getDevicePixelRatio = (): number =>
   typeof window !== "undefined" && typeof window.devicePixelRatio === "number"
     ? window.devicePixelRatio
@@ -1132,15 +1170,21 @@ class ThreeSceneRenderer implements SceneRenderer {
     }
 
     if (placement.release && placement.endVisible) {
-      this.appendBeatHoldReleaseChevrons(zFar, depth);
+      const fullNearZ = approachLocalZAt(placement.startTime, this.currentTime);
+      const fullDepth = Math.max(0.001, fullNearZ - zFar);
+      this.appendBeatHoldReleaseChevrons(zFar, fullDepth, zNear);
     }
   }
 
-  private appendBeatHoldReleaseChevrons(zFar: number, depth: number): void {
+  private appendBeatHoldReleaseChevrons(
+    zFar: number,
+    fullDepth: number,
+    visibleNearZ: number,
+  ): void {
     const radius = SCENE_LAYOUT.highwayCurveRadius;
     const halfWidth = BEAT_HOLD_BAR_WIDTH / 2;
     const [r, g, b] = BEAT_HOLD_RELEASE_RGB;
-    const maxExtent = Math.max(0.4, depth - 0.25);
+    const maxExtent = Math.max(0.4, fullDepth - 0.25);
     const unit = Math.min(1, maxExtent / 3);
     const chevronDepth = 1.15 * unit;
     const spacing = 0.85 * unit;
@@ -1150,21 +1194,15 @@ class ThreeSceneRenderer implements SceneRenderer {
 
     for (let band = 0; band < 2; band += 1) {
       const apexZ = zFar + (0.2 + band * spacing) * unit;
-      const outerPoints: number[] = [];
-      const innerPoints: number[] = [];
+      const outerPoints: PlanarPoint[] = [];
+      const innerPoints: PlanarPoint[] = [];
       for (let index = 0; index <= across; index += 1) {
         const x = -halfWidth + (2 * halfWidth * index) / across;
         const ratio = Math.abs(x) / halfWidth;
         const farZ = apexZ + ratio * chevronDepth;
         const nearZ = farZ + thickness;
-        const y = highwayCurveY(x, radius) + arrowLift;
-        const normal = createHighwayNormal(x, radius);
-        outerPoints.push(
-          this.beatHoldBuffer.addVertex(x, y, farZ, normal[0], normal[1], normal[2], r, g, b),
-        );
-        innerPoints.push(
-          this.beatHoldBuffer.addVertex(x, y, nearZ, normal[0], normal[1], normal[2], r, g, b),
-        );
+        outerPoints.push({ x, z: farZ });
+        innerPoints.push({ x, z: nearZ });
       }
       for (let index = 0; index < across; index += 1) {
         const outerLeft = outerPoints[index];
@@ -1172,12 +1210,41 @@ class ThreeSceneRenderer implements SceneRenderer {
         const innerLeft = innerPoints[index];
         const innerRight = innerPoints[index + 1];
         if (
-          outerLeft !== undefined &&
-          outerRight !== undefined &&
-          innerLeft !== undefined &&
-          innerRight !== undefined
+          outerLeft === undefined ||
+          outerRight === undefined ||
+          innerLeft === undefined ||
+          innerRight === undefined
         ) {
-          this.beatHoldBuffer.addQuad(outerLeft, innerLeft, innerRight, outerRight);
+          continue;
+        }
+        const clipped = clipPolygonZ(
+          [outerLeft, innerLeft, innerRight, outerRight],
+          zFar,
+          visibleNearZ,
+        );
+        if (clipped.length < 3) continue;
+        const vertices = clipped.map((point) => {
+          const normal = createHighwayNormal(point.x, radius);
+          return this.beatHoldBuffer.addVertex(
+            point.x,
+            highwayCurveY(point.x, radius) + arrowLift,
+            point.z,
+            normal[0],
+            normal[1],
+            normal[2],
+            r,
+            g,
+            b,
+          );
+        });
+        const first = vertices[0];
+        if (first === undefined) continue;
+        for (let vertex = 1; vertex < vertices.length - 1; vertex += 1) {
+          const second = vertices[vertex];
+          const third = vertices[vertex + 1];
+          if (second !== undefined && third !== undefined) {
+            this.beatHoldBuffer.addTriangle(first, second, third);
+          }
         }
       }
     }
@@ -1254,12 +1321,16 @@ class ThreeSceneRenderer implements SceneRenderer {
 
     const cellWidth = (2 * halfWidth) / ZONE_CELL_COUNT;
     const arrowWidth = cellWidth * 0.74;
-    const rowCount = Math.min(6, Math.max(1, Math.floor(depth / 1.9)));
-    const rowSpacing = depth / rowCount;
+    const fullNear = approachLocalZAt(placement.startTime, this.currentTime);
+    const fullFar = approachLocalZAt(placement.endTime, this.currentTime);
+    const fullDepth = fullNear - fullFar;
+    if (!(fullDepth > 0)) return;
+    const rowCount = Math.min(6, Math.max(1, Math.floor(fullDepth / 1.9)));
+    const rowSpacing = fullDepth / rowCount;
     const arrowHeight = Math.min(1.45, rowSpacing * 0.74);
 
     for (let row = 0; row < rowCount; row += 1) {
-      const centerZ = zNear - rowSpacing * (row + 0.5);
+      const centerZ = fullNear - rowSpacing * (row + 0.5);
       for (let cell = 0; cell < ZONE_CELL_COUNT; cell += 1) {
         const centerX = -halfWidth + cellWidth * (cell + 0.5);
         const direction =
@@ -1275,12 +1346,28 @@ class ThreeSceneRenderer implements SceneRenderer {
         const notchX = backX + direction * (arrowWidth * 0.38);
         const farZ = centerZ - arrowHeight / 2;
         const nearZ = centerZ + arrowHeight / 2;
-        const backFar = addArrowVertex(backX, farZ);
-        const tip = addArrowVertex(tipX, centerZ);
-        const backNear = addArrowVertex(backX, nearZ);
-        const notch = addArrowVertex(notchX, centerZ);
-        this.zoneBuffer.addTriangle(backFar, tip, notch);
-        this.zoneBuffer.addTriangle(tip, backNear, notch);
+        const backFar: PlanarPoint = { x: backX, z: farZ };
+        const tip: PlanarPoint = { x: tipX, z: centerZ };
+        const backNear: PlanarPoint = { x: backX, z: nearZ };
+        const notch: PlanarPoint = { x: notchX, z: centerZ };
+        const triangles: Array<[PlanarPoint, PlanarPoint, PlanarPoint]> = [
+          [backFar, tip, notch],
+          [tip, backNear, notch],
+        ];
+        for (const triangle of triangles) {
+          const clipped = clipPolygonZ(triangle, zFar, zNear);
+          if (clipped.length < 3) continue;
+          const vertices = clipped.map((point) => addArrowVertex(point.x, point.z));
+          const first = vertices[0];
+          if (first === undefined) continue;
+          for (let index = 1; index < vertices.length - 1; index += 1) {
+            const second = vertices[index];
+            const third = vertices[index + 1];
+            if (second !== undefined && third !== undefined) {
+              this.zoneBuffer.addTriangle(first, second, third);
+            }
+          }
+        }
       }
     }
   }
