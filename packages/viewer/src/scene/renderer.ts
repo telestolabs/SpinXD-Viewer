@@ -111,7 +111,8 @@ const ZONE_CELL_COUNT = 5;
 const BEAT_HOLD_BAR_WIDTH = SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR;
 const BEAT_HOLD_BEAM_BOTTOM_LIFT = 0.014;
 const BEAT_HOLD_BEAM_TOP_LIFT = 0.085;
-const BEAT_HOLD_RELEASE_LIFT = BEAT_HOLD_BEAM_TOP_LIFT + 0.035;
+const BEAT_HOLD_RELEASE_ARROW_OFFSET = 0.025;
+const BEAT_HOLD_RELEASE_LIFT = BEAT_HOLD_BEAM_TOP_LIFT + BEAT_HOLD_RELEASE_ARROW_OFFSET;
 const BEAT_HOLD_END_DEPTH = 0.22;
 const BEAT_HOLD_END_HEIGHT = 0.145;
 const BEAT_HOLD_RELEASE_COLOR = "#e6ffcc";
@@ -1011,6 +1012,7 @@ class ThreeSceneRenderer implements SceneRenderer {
 
     interface RibbonSample {
       topL: number;
+      topC: number;
       topR: number;
       sideLT: number;
       sideLB: number;
@@ -1021,10 +1023,13 @@ class ThreeSceneRenderer implements SceneRenderer {
     const createSample = (progress: number): RibbonSample => {
       const sample = sampleHoldSegment(segment, progress);
       const leftX = sample.x - halfWidth;
+      const centerX = sample.x;
       const rightX = sample.x + halfWidth;
       const leftBase = highwayCurveY(leftX, radius);
+      const centerBase = highwayCurveY(centerX, radius);
       const rightBase = highwayCurveY(rightX, radius);
       const leftNormal = createHighwayNormal(leftX, radius);
+      const centerNormal = createHighwayNormal(centerX, radius);
       const rightNormal = createHighwayNormal(rightX, radius);
       const z = sample.localZ;
       const topL = this.holdTrailBuffer.addVertex(
@@ -1034,6 +1039,17 @@ class ThreeSceneRenderer implements SceneRenderer {
         leftNormal[0],
         leftNormal[1],
         leftNormal[2],
+        r,
+        g,
+        b,
+      );
+      const topC = this.holdTrailBuffer.addVertex(
+        centerX,
+        centerBase + HOLD_TRAIL_TOP_LIFT,
+        z,
+        centerNormal[0],
+        centerNormal[1],
+        centerNormal[2],
         r,
         g,
         b,
@@ -1093,14 +1109,15 @@ class ThreeSceneRenderer implements SceneRenderer {
         sg,
         sb,
       );
-      return { topL, topR, sideLT, sideLB, sideRT, sideRB };
+      return { topL, topC, topR, sideLT, sideLB, sideRT, sideRB };
     };
 
     let previous = createSample(visibleStart);
     for (let step = 1; step <= steps; step += 1) {
       const progress = visibleStart + (visibleSpan * step) / steps;
       const current = createSample(progress);
-      this.holdTrailBuffer.addQuad(previous.topL, previous.topR, current.topR, current.topL);
+      this.holdTrailBuffer.addQuad(previous.topL, previous.topC, current.topC, current.topL);
+      this.holdTrailBuffer.addQuad(previous.topC, previous.topR, current.topR, current.topC);
       this.holdTrailBuffer.addQuad(
         previous.sideLT,
         current.sideLT,
@@ -1237,7 +1254,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     const spacing = 0.85 * unit;
     const thickness = chevronDepth * 0.5;
     const across = 16;
-    const arrowLift = BEAT_HOLD_BEAM_TOP_LIFT + 0.035;
+    const arrowLift = BEAT_HOLD_BEAM_TOP_LIFT + BEAT_HOLD_RELEASE_ARROW_OFFSET;
 
     for (let band = 0; band < 2; band += 1) {
       const apexZ = zFar + (0.2 + band * spacing) * unit;
