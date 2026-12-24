@@ -79,6 +79,13 @@ describe("scene layout", () => {
     expect(() => noteApproachSpeed(1, -1)).toThrow(RangeError);
   });
 
+  it("keeps the lane field inside a wider deck margin", () => {
+    const { highwayWidth, highwaySideMargin, highwayDeckWidth, highwayLaneCount } = SCENE_LAYOUT;
+    expect(highwaySideMargin).toBeGreaterThan(0);
+    expect(highwayDeckWidth).toBeCloseTo(highwayWidth + highwaySideMargin * 2, 9);
+    expect(highwaySideMargin).toBeGreaterThan((highwayWidth / highwayLaneCount) * 0.4);
+  });
+
   it("curves the highway cross-section like the wheel top", () => {
     expect(highwayCurveY(0)).toBe(0);
     expect(highwayCurveY(1.8)).toBeLessThan(0);

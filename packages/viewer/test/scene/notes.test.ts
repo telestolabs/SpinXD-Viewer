@@ -7,7 +7,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Timeline, TimelineNote } from "spinxd-chart";
 
-import { SCENE_LAYOUT, noteApproachAt, noteLaneIndex, noteLaneX } from "../../src/scene/layout";
+import {
+  SCENE_LAYOUT,
+  noteApproachAt,
+  noteLaneIndex,
+  noteLaneX,
+  tapNoteLaneX,
+} from "../../src/scene/layout";
 import { basicNotesAt } from "../../src/scene/notes";
 
 const fixturesDir = join(
@@ -46,6 +52,12 @@ describe("note lane mapping", () => {
     expect(() => noteLaneIndex(0, "blue", 0)).toThrow(RangeError);
     expect(() => noteLaneIndex(Number.NaN, "blue")).toThrow(RangeError);
     expect(() => noteLaneIndex(0, "green" as "blue")).toThrow(RangeError);
+
+    expect(tapNoteLaneX(-1, "blue")).toBeCloseTo(1.425, 9);
+    expect(tapNoteLaneX(2, "red")).toBeCloseTo(0.95, 9);
+    expect(tapNoteLaneX(0, "blue")).toBeCloseTo(-1.425, 9);
+    expect(tapNoteLaneX(0, "red")).toBeCloseTo(0, 9);
+    expect(tapNoteLaneX(-1, "red")).toBeCloseTo(0, 9);
   });
 });
 

@@ -2,6 +2,8 @@ export const SCENE_LAYOUT = {
   highwayFarZ: -72,
   highwayNearZ: 2.4,
   highwayWidth: 3.8,
+  highwaySideMargin: 0.34,
+  highwayDeckWidth: 4.48,
   highwayPitch: 0.09,
   highwayCurveRadius: 6.8,
   highwayLaneCount: 8,
@@ -132,6 +134,16 @@ export const noteLaneX = (
   laneCount: number = SCENE_LAYOUT.highwayLaneCount,
   width: number = SCENE_LAYOUT.highwayWidth,
 ): number => laneCenterX(noteLaneIndex(column, color, laneCount), laneCount, width);
+
+export const tapNoteLaneX = (
+  column: number,
+  color: SceneNoteColor,
+  laneCount: number = SCENE_LAYOUT.highwayLaneCount,
+  width: number = SCENE_LAYOUT.highwayWidth,
+): number => {
+  const center = noteLaneX(column, color, laneCount, width);
+  return center - Math.sign(center) * (width / laneCount) * 0.5;
+};
 
 export const noteApproachSpeed = (
   approachTime: number = SCENE_LAYOUT.noteApproachTime,

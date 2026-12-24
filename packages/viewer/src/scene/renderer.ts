@@ -42,6 +42,8 @@ import {
   approachLocalZAt,
   calculateViewport,
   highwayCurveY,
+  noteLaneX,
+  tapNoteLaneX,
   type SceneViewport,
 } from "./layout.js";
 import { basicNotesAt } from "./notes.js";
@@ -288,7 +290,7 @@ const createRoundedRectShape = (width: number, depth: number, radius: number): S
 };
 
 const createTapGeometry = (): BufferGeometry => {
-  const shape = createRoundedRectShape(0.86, 0.42, 0.1);
+  const shape = createRoundedRectShape(0.9, 0.42, 0.1);
   const geometry = new ExtrudeGeometry(shape, {
     depth: 0.146,
     bevelEnabled: true,
@@ -613,7 +615,10 @@ class ThreeSceneRenderer implements SceneRenderer {
       const count = placement.kind === "match" ? matchCount : tapCount;
       if (count >= NOTE_INSTANCE_CAPACITY) continue;
 
-      const x = placement.laneX;
+      const x =
+        placement.kind === "tap"
+          ? tapNoteLaneX(placement.column, placement.color)
+          : noteLaneX(placement.column, placement.color);
       const offset = highwayCurveY(x, radius) + (placement.kind === "tap" ? 0.107 : 0.1);
       const under = Math.max(0.0001, radius * radius - x * x);
       const angle = Math.atan(-x / Math.sqrt(under));
@@ -712,7 +717,8 @@ class ThreeSceneRenderer implements SceneRenderer {
     group.rotation.x = SCENE_LAYOUT.highwayPitch;
     this.scene.add(group);
 
-    const { highwayFarZ, highwayNearZ, highwayWidth, highwayLaneCount } = SCENE_LAYOUT;
+    const { highwayFarZ, highwayNearZ, highwayWidth, highwayDeckWidth, highwayLaneCount } =
+      SCENE_LAYOUT;
     const length = highwayNearZ - highwayFarZ;
     const midZ = -length / 2;
     const curveRadius = SCENE_LAYOUT.highwayCurveRadius;
@@ -727,7 +733,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     );
     const slab = this.addMesh(
       group,
-      createCurvedStripGeometry(highwayWidth, length, curveRadius, 0, 28),
+      createCurvedStripGeometry(highwayDeckWidth, length, curveRadius, 0, 28),
       slabMaterial,
     );
     slab.position.set(0, 0, midZ);
@@ -749,11 +755,11 @@ class ThreeSceneRenderer implements SceneRenderer {
       }),
     );
     for (const side of [-1, 1]) {
-      const railX = side * (highwayWidth / 2 + 0.07);
+      const railX = side * (highwayDeckWidth / 2 + 0.07);
       const rail = this.addMesh(group, new BoxGeometry(0.09, 0.11, length), railMaterial);
       rail.position.set(railX, highwayCurveY(railX, curveRadius) + 0.05, midZ);
 
-      const neonX = side * (highwayWidth / 2 + 0.16);
+      const neonX = side * (highwayDeckWidth / 2 + 0.16);
       const neon = this.addMesh(
         group,
         new BoxGeometry(0.035, 0.035, length - 1.2),
@@ -777,6 +783,23 @@ class ThreeSceneRenderer implements SceneRenderer {
         dividerMaterial,
       );
       divider.position.set(x, highwayCurveY(x, curveRadius) + 0.012, midZ);
+    }
+
+    const laneEdgeMaterial = this.trackMaterial(
+      new MeshBasicMaterial({
+        color: "#9fb3e3",
+        transparent: true,
+        opacity: 0.38,
+      }),
+    );
+    for (const side of [-1, 1]) {
+      const x = side * (highwayWidth / 2 + 0.025);
+      const edge = this.addMesh(
+        group,
+        new BoxGeometry(0.03, 0.014, length - 0.4),
+        laneEdgeMaterial,
+      );
+      edge.position.set(x, highwayCurveY(x, curveRadius) + 0.013, midZ);
     }
 
     const flowMaterial = this.trackMaterial(
