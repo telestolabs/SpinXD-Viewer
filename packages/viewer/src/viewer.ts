@@ -472,10 +472,10 @@ class ViewerController implements Viewer {
       });
     } catch (error) {
       const failure = toError(error);
+      this.cleanupPartialInitialization();
       if (this.destroyed) {
         throw failure;
       }
-      this.cleanupPartialInitialization();
       this.elements.status.hidden = true;
       this.showError(failure);
       this.elements.host.dataset.state = "error";
@@ -712,6 +712,8 @@ class ViewerController implements Viewer {
     this.closeAudioContext();
     this.renderer?.destroy();
     this.renderer = null;
+    this.controls?.destroy();
+    this.controls = null;
     this.difficulties = [];
     this.selectedDifficulty = null;
   }
