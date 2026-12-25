@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 9 is done (time-boxed visual pass; extra glow polish moved to the backlog). Chunk 10 is done. Chunk 11 is next.
+Chunk 11 is done (local-first static site; public deployment deferred until a self-hosted target is ready). Chunk 12 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Chunk 9 is done (time-boxed visual pass; extra glow polish moved to the backlog)
 | 8 | Advanced notes | Done (2026-12-24) |
 | 9 | Default-look and readability pass | Done (2026-12-25) |
 | 10 | Public API and built-in controls | Done (2026-12-25) |
-| 11 | Standalone site and demo | Planned |
+| 11 | Standalone site and demo | Done (2026-12-25, local-first) |
 | 12 | Custom element | Planned |
 | 13 | Hardening and cross-browser pass | Planned |
 | 14 | Packaging and 0.1.0 release | Planned |
@@ -127,8 +127,8 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 
 #### 11. Standalone site and demo
 
-- **Outcome:** static Vite and TypeScript site with local file selection or drag-and-drop, URL loading, a playable demo using original or CC0 assets with recorded provenance, responsive layout and deployment to a static host.
-- **Done when:** chart, audio and art stay in the browser, the demo plays without uploads, and the deployed site matches the embedded viewer's behaviour.
+- **Outcome:** static Vite and TypeScript site with local file selection or drag-and-drop, URL loading, a playable original demo with recorded provenance and responsive layout, plus a host-neutral relative-base static build. Public deployment is deferred while the repository is private; the build is ready for a self-hosted static host later.
+- **Done when:** chart, audio and art stay in the browser, the demo plays without uploads, local file/drag-drop and URL loading work, the static build is host-neutral and browser tests cover the site flows.
 - **Depends on:** chunk 10.
 - **Size:** M.
 
