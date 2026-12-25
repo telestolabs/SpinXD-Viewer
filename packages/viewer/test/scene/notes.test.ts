@@ -98,7 +98,10 @@ describe("note approach positions", () => {
       (0.25 / SCENE_LAYOUT.noteApproachTime) * SCENE_LAYOUT.noteApproachDistance,
       9,
     );
-    expect(noteApproachAt(beatTime, currentTime + 0.5).localZ - noteState.localZ).toBeCloseTo(5, 9);
+    expect(noteApproachAt(beatTime, currentTime + 0.5).localZ - noteState.localZ).toBeCloseTo(
+      (0.5 / SCENE_LAYOUT.noteApproachTime) * SCENE_LAYOUT.noteApproachDistance,
+      9,
+    );
   });
 });
 
@@ -168,13 +171,16 @@ describe("basicNotesAt", () => {
     const hitZ = SCENE_LAYOUT.noteHitZ;
     const travel = noteBehindTravelTime();
 
-    const pastHit = basicNotesAt(notes, 1.5 + 0.05);
+    const pastHit = basicNotesAt(notes, 1.5 + travel / 2);
     expect(pastHit).toHaveLength(1);
     expect(pastHit[0]).toMatchObject({ kind: "match" });
-    expect(pastHit[0]?.progress).toBeCloseTo(-0.05 / SCENE_LAYOUT.noteApproachTime, 9);
-    expect(pastHit[0]?.localZ).toBeCloseTo(hitZ + 0.5, 9);
+    expect(pastHit[0]?.progress).toBeCloseTo(-travel / 2 / SCENE_LAYOUT.noteApproachTime, 9);
+    expect(pastHit[0]?.localZ).toBeCloseTo(
+      hitZ + (travel / 2 / SCENE_LAYOUT.noteApproachTime) * SCENE_LAYOUT.noteApproachDistance,
+      9,
+    );
 
-    expect(basicNotesAt(notes, 1.5 + travel)).toHaveLength(1);
+    expect(basicNotesAt(notes, 1.5 + travel - 0.005)).toHaveLength(1);
     expect(basicNotesAt(notes, 1.5 + travel + 0.01)).toEqual([]);
   });
 
@@ -185,26 +191,21 @@ describe("basicNotesAt", () => {
     const difficulty = raw.difficulties.find((entry) => entry.active);
     if (!difficulty) throw new Error("missing active difficulty");
 
-    const atTwo = basicNotesAt(difficulty.notes, 2);
-    expect(atTwo.map((note) => [note.kind, note.time])).toEqual([
+    expect(basicNotesAt(difficulty.notes, 2).map((note) => [note.kind, note.time])).toEqual([
       ["beat", 2.25],
-      ["tap", 4.25],
-      ["match", 4.65],
-      ["beat", 7.45],
-      ["tap", 7.87857],
-      ["match", 8.30714],
     ]);
 
-    const atFour = basicNotesAt(difficulty.notes, 4.25);
-    expect(atFour.map((note) => [note.kind, note.time])).toEqual([
+    expect(basicNotesAt(difficulty.notes, 4.25).map((note) => [note.kind, note.time])).toEqual([
       ["tap", 4.25],
       ["match", 4.65],
-      ["beat", 7.45],
-      ["tap", 7.87857],
-      ["match", 8.30714],
     ]);
 
     expect(basicNotesAt(difficulty.notes, 6.5).map((note) => [note.kind, note.time])).toEqual([
+      ["beat", 7.45],
+      ["tap", 7.87857],
+    ]);
+
+    expect(basicNotesAt(difficulty.notes, 7).map((note) => [note.kind, note.time])).toEqual([
       ["beat", 7.45],
       ["tap", 7.87857],
       ["match", 8.30714],

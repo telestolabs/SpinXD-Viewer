@@ -16,7 +16,7 @@ import {
   type HoldSegmentPlacement,
   type ZonePlacement,
 } from "../../src/scene/advanced-notes";
-import { SCENE_LAYOUT } from "../../src/scene/layout";
+import { SCENE_LAYOUT, noteBehindTravelTime } from "../../src/scene/layout";
 
 const fixturesDir = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -97,7 +97,7 @@ describe("advancedNotesAt", () => {
 
   it("clips hold trails at the hit line and pairs waypoints, curves and releases", () => {
     const notes = loadNotes("format0-all-notes");
-    const placements = advancedNotesAt(notes, 4.1);
+    const placements = advancedNotesAt(notes, 4);
     const hold = placements.find(
       (placement): placement is HoldPlacement =>
         placement.kind === "hold" && placement.pairId === "hold-1",
@@ -119,14 +119,18 @@ describe("advancedNotesAt", () => {
       column: -2,
       color: "red",
     });
-    expect(hold.start.localZ).toBeCloseTo(-0.8, 9);
+    expect(hold.start.localZ).toBeCloseTo(SCENE_LAYOUT.noteHitZ, 9);
     expect(hold.start.laneX).toBeCloseTo(0.95, 9);
     expect(hold.end).toMatchObject({
       time: 4.75,
       column: 2,
       color: "red",
     });
-    expect(hold.end.localZ).toBeCloseTo(-8.3, 9);
+    expect(hold.end.localZ).toBeCloseTo(
+      SCENE_LAYOUT.noteHitZ -
+        (0.75 / SCENE_LAYOUT.noteApproachTime) * SCENE_LAYOUT.noteApproachDistance,
+      9,
+    );
     expect(hold.end.laneX).toBeCloseTo(-0.95, 9);
     expect(hold.segments).toHaveLength(2);
     expect(hold.segments[0]).toMatchObject({
@@ -194,7 +198,7 @@ describe("advancedNotesAt", () => {
 
   it("pairs beat holds and preserves plain versus release endings", () => {
     const notes = loadNotes("format0-all-notes");
-    const atRelease = advancedNotesAt(notes, 4.1).find(
+    const atRelease = advancedNotesAt(notes, 4).find(
       (placement): placement is BeatHoldPlacement =>
         placement.kind === "beatHold" && placement.pairId === "beat-1",
     );
@@ -213,7 +217,7 @@ describe("advancedNotesAt", () => {
       endVisible: true,
     });
 
-    const plainEnd = advancedNotesAt(notes, 9.2).find(
+    const plainEnd = advancedNotesAt(notes, 9).find(
       (placement): placement is BeatHoldPlacement =>
         placement.kind === "beatHold" && placement.pairId === "beat-2",
     );
@@ -221,7 +225,7 @@ describe("advancedNotesAt", () => {
       startTime: 9,
       endTime: 9.5,
       release: false,
-      visibleStartTime: 9.02,
+      visibleStartTime: 9,
       visibleEndTime: 9.5,
     });
     expect(
@@ -229,7 +233,7 @@ describe("advancedNotesAt", () => {
         (placement) => placement.kind === "beatHold" && placement.pairId === "beat-2",
       ),
     ).toBe(false);
-    const atStart = advancedNotesAt(notes, 2).find(
+    const atStart = advancedNotesAt(notes, 7.7).find(
       (placement): placement is BeatHoldPlacement =>
         placement.kind === "beatHold" && placement.pairId === "beat-2",
     );
@@ -262,7 +266,7 @@ describe("advancedNotesAt", () => {
     });
     expect(spin?.laneX).toBeCloseTo(0, 9);
 
-    const scratch = advancedNotesAt(loadNotes("format0-all-notes"), 3.4).find(
+    const scratch = advancedNotesAt(loadNotes("format0-all-notes"), 3.25).find(
       (placement): placement is ZonePlacement =>
         placement.kind === "zone" && placement.zoneKind === "scratch",
     );
@@ -276,7 +280,7 @@ describe("advancedNotesAt", () => {
       endVisible: true,
     });
 
-    const implicitScratch = advancedNotesAt(loadNotes("format2-all-notes"), 3.4).find(
+    const implicitScratch = advancedNotesAt(loadNotes("format2-all-notes"), 3.25).find(
       (placement): placement is ZonePlacement =>
         placement.kind === "zone" && placement.zoneKind === "scratch",
     );
@@ -291,7 +295,8 @@ describe("advancedNotesAt", () => {
 
   it("keeps elements until they pass behind the wheel", () => {
     const notes = loadNotes("format0-all-notes");
-    const atWindowEnd = advancedNotesAt(notes, 4.75 + 0.17).find(
+    const travel = noteBehindTravelTime();
+    const atWindowEnd = advancedNotesAt(notes, 4.75 + travel - 0.005).find(
       (placement) => placement.kind === "hold" && placement.pairId === "hold-1",
     );
     expect(atWindowEnd).toMatchObject({
@@ -299,7 +304,7 @@ describe("advancedNotesAt", () => {
       endVisible: true,
       visibleEndTime: 4.75,
     });
-    const afterWindow = advancedNotesAt(notes, 4.75 + 0.19);
+    const afterWindow = advancedNotesAt(notes, 4.75 + travel + 0.01);
     expect(
       afterWindow.some(
         (placement) =>
@@ -411,9 +416,9 @@ describe("advancedNotesAt", () => {
     const notes = loadNotes("format0-all-notes");
     const hidden = advancedNotesAt(notes, -10);
     expect(hidden).toEqual([]);
-    const visible = advancedNotesAt(notes, -3);
+    const visible = advancedNotesAt(notes, 4 - SCENE_LAYOUT.noteApproachTime + 0.25);
     expect(visible.some((placement) => placement.kind === "hold")).toBe(true);
     expect(visible.some((placement) => placement.kind === "beatHold")).toBe(true);
-    expect(SCENE_LAYOUT.noteApproachTime).toBe(7.2);
+    expect(SCENE_LAYOUT.noteApproachTime).toBeCloseTo(1.5, 9);
   });
 });

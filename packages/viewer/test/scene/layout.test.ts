@@ -69,12 +69,13 @@ describe("scene layout", () => {
     expect(() => laneCenterX(0, 4, 0)).toThrow(RangeError);
   });
 
-  it("maps beat times with the same approach speed as notes", () => {
+  it("maps beat times with the game-calibrated approach speed", () => {
     const speed = noteApproachSpeed();
-    expect(speed).toBeCloseTo(10, 9);
+    expect(SCENE_LAYOUT.noteApproachTime).toBeCloseTo(1.5, 9);
+    expect(speed).toBeCloseTo(48, 9);
     expect(approachLocalZAt(5, 5)).toBe(SCENE_LAYOUT.noteHitZ);
     expect(approachLocalZAt(5, 4)).toBeCloseTo(SCENE_LAYOUT.noteHitZ - speed, 9);
-    expect(approachLocalZAt(3.5, 5)).toBeCloseTo(SCENE_LAYOUT.noteHitZ + 15, 9);
+    expect(approachLocalZAt(3.5, 5)).toBeCloseTo(SCENE_LAYOUT.noteHitZ + 1.5 * speed, 9);
     expect(() => approachLocalZAt(Number.NaN, 0)).toThrow(RangeError);
     expect(() => approachLocalZAt(1, Number.NaN)).toThrow(RangeError);
     expect(() => noteApproachSpeed(0)).toThrow(RangeError);
@@ -83,7 +84,7 @@ describe("scene layout", () => {
 
   it("keeps notes visible until they pass behind the wheel", () => {
     const travel = noteBehindTravelTime();
-    expect(travel).toBeCloseTo(0.18, 9);
+    expect(travel).toBeCloseTo(0.0375, 9);
     expect(noteVisibleAt(5, 5)).toBe(true);
     expect(noteVisibleAt(5, 5 + travel - 0.01)).toBe(true);
     expect(noteVisibleAt(5, 5 + travel)).toBe(true);
