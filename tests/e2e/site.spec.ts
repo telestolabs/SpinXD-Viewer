@@ -68,6 +68,38 @@ test("play demo button and built-in controls drive playback", async ({ page }) =
   await expect(page.getByTestId("play-demo")).toHaveText("Play demo");
 });
 
+test("AudioContext is created only when the user starts playback", async ({ page }) => {
+  await page.addInitScript(() => {
+    const OriginalAudioContext = window.AudioContext;
+    const state = { count: 0 };
+    class TrackedAudioContext extends OriginalAudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        state.count += 1;
+      }
+    }
+    window.AudioContext = TrackedAudioContext;
+    Object.assign(window, { __audioContextCount: state });
+  });
+  await page.goto("/");
+  await waitForReady(page);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __audioContextCount: { count: number } }).__audioContextCount.count,
+    ),
+  ).toBe(0);
+
+  await page.getByTestId("play-demo").click();
+  await expect.poll(() => sliderValue(page)).toBeGreaterThan(0.1);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __audioContextCount: { count: number } }).__audioContextCount.count,
+    ),
+  ).toBe(1);
+});
+
 test("local file selection loads chart and audio without network access", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

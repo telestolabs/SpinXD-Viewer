@@ -8,7 +8,8 @@ import {
 } from "./controls.js";
 import { loadAudio, loadChart } from "./loader.js";
 import { createSceneRenderer, type SceneRenderer } from "./scene/index.js";
-import type { TransportEvent, TransportState } from "./transport/types.js";
+import { HostTransport } from "./transport/host.js";
+import type { Transport, TransportEvent, TransportState } from "./transport/types.js";
 import { WebAudioTransport, type WebAudioTransportOptions } from "./transport/webaudio.js";
 import type {
   Viewer,
@@ -237,7 +238,9 @@ class ViewerController implements Viewer {
   private renderer: SceneRenderer | null = null;
   private controls: ViewerControls | null = null;
   private audioContext: AudioContext | null = null;
-  private transport: WebAudioTransport | null = null;
+  private audioBuffer: AudioBuffer | null = null;
+  private audioTransport: WebAudioTransport | null = null;
+  private transport: Transport | null = null;
   private unsubscribeTransport: (() => void) | null = null;
   private difficulties: ViewerDifficulty[] = [];
   private selectedDifficulty: ViewerDifficulty | null = null;
@@ -320,6 +323,7 @@ class ViewerController implements Viewer {
     if (!this.transport) throw new Error("Viewer is not ready");
     this.clearError();
     try {
+      this.ensureAudioTransport();
       await this.transport.play();
     } catch (error) {
       const failure = toError(error);
@@ -338,6 +342,7 @@ class ViewerController implements Viewer {
     if (!this.transport) throw new Error("Viewer is not ready");
     this.clearError();
     try {
+      this.ensureAudioTransport();
       await this.transport.restart();
     } catch (error) {
       const failure = toError(error);
@@ -407,6 +412,8 @@ class ViewerController implements Viewer {
     this.unsubscribeTransport = null;
     this.transport?.destroy();
     this.transport = null;
+    this.audioTransport = null;
+    this.audioBuffer = null;
     this.closeAudioContext();
     this.renderer?.destroy();
     this.renderer = null;
@@ -420,15 +427,11 @@ class ViewerController implements Viewer {
     try {
       const chartPromise = loadChart(this.options.chart);
       const audioPromise = Promise.resolve().then(() =>
-        loadAudio(this.createAudioContext(), this.options.audio),
+        loadAudio(this.createDecodeContext(), this.options.audio),
       );
       const [timeline, audioBuffer] = await Promise.all([chartPromise, audioPromise]);
       if (this.destroyed) {
         throw new Error("Viewer was destroyed before it became ready");
-      }
-      const context = this.audioContext;
-      if (!context) {
-        throw new Error("Web Audio context is unavailable");
       }
 
       const difficulties = listActiveDifficulties(timeline);
@@ -441,17 +444,13 @@ class ViewerController implements Viewer {
       renderer.setTimeline(timeline, selected.slot);
       renderer.renderAtTime(0);
 
-      const transportOptions: WebAudioTransportOptions = {};
-      if (this.options.playbackRate !== undefined) {
-        transportOptions.playbackRate = this.options.playbackRate;
-      }
-      if (this.options.volume !== undefined) {
-        transportOptions.volume = this.options.volume;
-      }
-      if (this.options.muted !== undefined) {
-        transportOptions.muted = this.options.muted;
-      }
-      const transport = new WebAudioTransport(context, audioBuffer, transportOptions);
+      this.audioBuffer = audioBuffer;
+      const transport = new HostTransport({
+        duration: audioBuffer.duration,
+        playbackRate: this.options.playbackRate ?? 1,
+        volume: this.options.volume ?? 1,
+        muted: this.options.muted ?? false,
+      });
       this.transport = transport;
       this.unsubscribeTransport = transport.subscribe((event) => {
         this.handleTransportEvent(event);
@@ -484,7 +483,10 @@ class ViewerController implements Viewer {
     }
   }
 
-  private createAudioContext(): AudioContext {
+  private createDecodeContext(): BaseAudioContext {
+    if (typeof OfflineAudioContext !== "undefined") {
+      return new OfflineAudioContext(1, 1, 44100);
+    }
     const ContextCtor =
       globalThis.AudioContext ??
       (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext })
@@ -492,9 +494,50 @@ class ViewerController implements Viewer {
     if (typeof ContextCtor !== "function") {
       throw new Error("Web Audio is not available in this browser");
     }
+    return new ContextCtor();
+  }
+
+  private ensureAudioTransport(): void {
+    if (this.audioTransport) return;
+    const buffer = this.audioBuffer;
+    if (!buffer) {
+      throw new Error("Viewer audio is not ready");
+    }
+    const ContextCtor =
+      globalThis.AudioContext ??
+      (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (typeof ContextCtor !== "function") {
+      throw new Error("Web Audio is not available in this browser");
+    }
+    const current = this.transport;
+    const targetTime = current?.getTime() ?? 0;
+    const playbackRate = current?.playbackRate ?? this.options.playbackRate ?? 1;
+    const volume = current?.volume ?? this.options.volume ?? 1;
+    const muted = current?.muted ?? this.options.muted ?? false;
     const context = new ContextCtor();
-    this.audioContext = context;
-    return context;
+    try {
+      const transportOptions: WebAudioTransportOptions = {
+        playbackRate,
+        volume,
+        muted,
+      };
+      const transport = new WebAudioTransport(context, buffer, transportOptions);
+      transport.seek(targetTime);
+      this.audioContext = context;
+      this.unsubscribeTransport?.();
+      this.transport = transport;
+      this.audioTransport = transport;
+      this.unsubscribeTransport = transport.subscribe((event) => {
+        this.handleTransportEvent(event);
+      });
+      current?.destroy();
+    } catch (error) {
+      if (context.state !== "closed") {
+        void context.close().catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private handleTransportEvent(event: TransportEvent): void {
@@ -709,6 +752,8 @@ class ViewerController implements Viewer {
     this.unsubscribeTransport = null;
     this.transport?.destroy();
     this.transport = null;
+    this.audioTransport = null;
+    this.audioBuffer = null;
     this.closeAudioContext();
     this.renderer?.destroy();
     this.renderer = null;
