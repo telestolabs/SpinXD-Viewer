@@ -7,3 +7,25 @@ export const VIEWER_PACKAGE_NAME = "spinxd-viewer";
 export * from "./transport/index.js";
 export { SceneRendererError, createSceneRenderer } from "./scene/index.js";
 export type { SceneRenderer, SceneRendererOptions, SceneViewport } from "./scene/index.js";
+export { createViewer } from "./viewer.js";
+export type {
+  Viewer,
+  ViewerAudioInput,
+  ViewerChartInput,
+  ViewerDifficulty,
+  ViewerDifficultyChangeEvent,
+  ViewerEndedEvent,
+  ViewerErrorEvent,
+  ViewerEvent,
+  ViewerEventListener,
+  ViewerEventMap,
+  ViewerEventType,
+  ViewerOptions,
+  ViewerPauseEvent,
+  ViewerPlayEvent,
+  ViewerRateChangeEvent,
+  ViewerReadyEvent,
+  ViewerSeekEvent,
+  ViewerTimeUpdateEvent,
+  ViewerVolumeChangeEvent,
+} from "./viewer-types.js";
