@@ -1,5 +1,11 @@
 import type { Timeline } from "spinxd-chart";
 
+import {
+  createViewerControls,
+  type ViewerControls,
+  type ViewerControlsCallbacks,
+  type ViewerControlsState,
+} from "./controls.js";
 import { loadAudio, loadChart } from "./loader.js";
 import { createSceneRenderer, type SceneRenderer } from "./scene/index.js";
 import type { TransportEvent, TransportState } from "./transport/types.js";
@@ -229,6 +235,7 @@ class ViewerController implements Viewer {
   private readonly events = new ViewerEvents();
   private readonly controlsEnabled: boolean;
   private renderer: SceneRenderer | null = null;
+  private controls: ViewerControls | null = null;
   private audioContext: AudioContext | null = null;
   private transport: WebAudioTransport | null = null;
   private unsubscribeTransport: (() => void) | null = null;
@@ -305,6 +312,7 @@ class ViewerController implements Viewer {
       difficulty: { ...next },
       previous: { ...previous },
     });
+    this.syncControls();
   }
 
   async play(): Promise<void> {
@@ -402,6 +410,8 @@ class ViewerController implements Viewer {
     this.closeAudioContext();
     this.renderer?.destroy();
     this.renderer = null;
+    this.controls?.destroy();
+    this.controls = null;
     this.events.clear();
     this.elements.host.remove();
   }
@@ -450,6 +460,8 @@ class ViewerController implements Viewer {
       this.elements.status.hidden = true;
       this.elements.error.hidden = true;
       this.elements.host.dataset.state = "ready";
+      this.mountControls();
+      this.syncControls();
 
       this.events.emit({
         type: "ready",
@@ -506,6 +518,7 @@ class ViewerController implements Viewer {
           this.renderAt(time);
           this.emitTimeUpdate(time);
         }
+        this.syncControls();
         break;
       }
       case "ended": {
@@ -513,6 +526,7 @@ class ViewerController implements Viewer {
         this.renderAt(time);
         this.events.emit({ type: "ended", time, duration: transport.duration });
         this.emitTimeUpdate(time);
+        this.syncControls();
         break;
       }
       case "seek": {
@@ -523,10 +537,12 @@ class ViewerController implements Viewer {
           state: event.state,
         });
         this.emitTimeUpdate(event.time);
+        this.syncControls();
         break;
       }
       case "ratechange": {
         this.events.emit({ type: "ratechange", playbackRate: event.playbackRate });
+        this.syncControls();
         break;
       }
       case "volumechange": {
@@ -535,6 +551,7 @@ class ViewerController implements Viewer {
           volume: event.volume,
           muted: event.muted,
         });
+        this.syncControls();
         break;
       }
     }
@@ -550,6 +567,7 @@ class ViewerController implements Viewer {
       this.lastTime = time;
       this.renderAt(time);
       this.emitTimeUpdate(time);
+      this.syncControls();
       if (!this.destroyed && transport.state === "playing") {
         this.animationFrame = requestAnimationFrame(tick);
       }
@@ -583,6 +601,90 @@ class ViewerController implements Viewer {
     if (!this.transport || !this.renderer) {
       throw new Error("Viewer is not ready yet");
     }
+  }
+
+  private mountControls(): void {
+    if (!this.controlsEnabled) return;
+    const callbacks: ViewerControlsCallbacks = {
+      onPlayPause: () => {
+        void this.togglePlay();
+      },
+      onRestart: () => {
+        void this.restart().catch(() => undefined);
+      },
+      onSeek: (time) => {
+        try {
+          this.seek(time);
+        } catch (error) {
+          this.handleRuntimeError(toError(error));
+        }
+      },
+      onPlaybackRateChange: (rate) => {
+        try {
+          this.setPlaybackRate(rate);
+        } catch (error) {
+          this.handleRuntimeError(toError(error));
+        }
+      },
+      onVolumeChange: (volume) => {
+        try {
+          this.setVolume(volume);
+        } catch (error) {
+          this.handleRuntimeError(toError(error));
+        }
+      },
+      onMuteToggle: () => {
+        try {
+          this.setMuted(!this.muted);
+        } catch (error) {
+          this.handleRuntimeError(toError(error));
+        }
+      },
+      onDifficultyChange: (slot) => {
+        try {
+          this.setDifficulty(slot);
+        } catch (error) {
+          this.handleRuntimeError(toError(error));
+        }
+      },
+    };
+    this.controls = createViewerControls(
+      this.elements.shadow,
+      this.elements.controlsSlot,
+      callbacks,
+      this.controlsState(),
+    );
+  }
+
+  private async togglePlay(): Promise<void> {
+    if (!this.transport) return;
+    try {
+      if (this.transport.state === "playing") {
+        this.pause();
+      } else {
+        await this.play();
+      }
+    } catch {
+      // errors are surfaced through the error event and overlay
+    }
+  }
+
+  private controlsState(): ViewerControlsState {
+    const transport = this.transport;
+    return {
+      state: transport?.state ?? "paused",
+      time: this.lastTime,
+      duration: transport?.duration ?? 0,
+      playbackRate: transport?.playbackRate ?? this.options.playbackRate ?? 1,
+      volume: transport?.volume ?? this.options.volume ?? 1,
+      muted: transport?.muted ?? this.options.muted ?? false,
+      difficulties: this.difficulties,
+      difficulty: this.selectedDifficulty,
+    };
+  }
+
+  private syncControls(): void {
+    this.controls?.update(this.controlsState());
   }
 
   private handleRuntimeError(error: Error): void {
