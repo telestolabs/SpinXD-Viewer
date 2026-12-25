@@ -14,7 +14,7 @@ test("scene harness loads the fixture canvas and scrubs", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/");
+  await page.goto("/harness.html");
   await expect(page.getByTestId("status")).toContainText("shared Timeline v1");
   await expect(page.getByTestId("status")).toContainText("Tempo Garden");
   await expect(page.getByTestId("error")).toBeHidden();
@@ -34,7 +34,7 @@ test("scene harness loads the fixture canvas and scrubs", async ({ page }) => {
 });
 
 test("scrubbing is deterministic and does not accumulate frame time", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/harness.html");
   await expect(page.getByTestId("status")).toContainText("Tempo Garden");
   const canvas = page.getByTestId("scene-canvas");
 
@@ -58,7 +58,7 @@ test("harness switches to the advanced fixture and scrubs all note types", async
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/?fixture=all-notes");
+  await page.goto("/harness.html?fixture=all-notes");
   await expect(page.getByTestId("status")).toContainText("shared Timeline v1");
   await expect(page.getByTestId("status")).toContainText("Synthetic Circuit");
   await expect(page.getByTestId("fixture")).toHaveValue("all-notes");
@@ -90,7 +90,7 @@ test("dense readability fixture loads and scrubs deterministically", async ({ pa
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/?fixture=dense-notes");
+  await page.goto("/harness.html?fixture=dense-notes");
   await expect(page.getByTestId("status")).toContainText("shared Timeline v1");
   await expect(page.getByTestId("status")).toContainText("Stress Bloom");
   await expect(page.getByTestId("fixture")).toHaveValue("dense-notes");
@@ -115,7 +115,7 @@ test("dense readability fixture loads and scrubs deterministically", async ({ pa
 
 test("resizing the viewport updates the canvas backing size", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
-  await page.goto("/");
+  await page.goto("/harness.html");
   await expect(page.getByTestId("status")).toContainText("Tempo Garden");
 
   const canvas = page.getByTestId("scene-canvas");
@@ -147,7 +147,7 @@ test("audio playback advances harness time and pause stops it", async ({ page })
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/");
+  await page.goto("/harness.html");
   await expect(page.getByTestId("status")).toContainText("Tempo Garden");
 
   const play = page.getByTestId("play");

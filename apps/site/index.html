@@ -3,50 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="SpinXD Viewer is an embeddable 3D previewer for Spin Rhythm XD charts."
-    />
     <title>SpinXD Viewer</title>
   </head>
   <body>
-    <main class="harness" data-testid="harness">
-      <header class="harness-header">
-        <h1>SpinXD Viewer</h1>
-        <div class="header-meta">
-          <label class="fixture-picker" for="fixture">
-            Fixture
-            <select id="fixture" class="fixture-select" data-testid="fixture"></select>
-          </label>
-          <p class="status" data-testid="status">Loading fixture...</p>
-        </div>
-      </header>
-      <section class="stage" data-testid="stage">
-        <canvas
-          class="scene-canvas"
-          data-testid="scene-canvas"
-          aria-label="3D chart preview"
-        ></canvas>
-        <div class="scene-error" data-testid="error" role="alert" hidden></div>
-      </section>
-      <footer class="controls" data-testid="controls">
-        <button class="play-button" data-testid="play" type="button">Play</button>
-        <label class="time-label" for="scrub">
-          Time <output data-testid="current-time">0.00</output> s
-        </label>
-        <input
-          id="scrub"
-          class="scrub"
-          data-testid="scrub"
-          type="range"
-          min="0"
-          max="12"
-          step="0.01"
-          value="0"
-        />
-        <span class="total-time" data-testid="total-time">0.00 s</span>
-      </footer>
+    <main>
+      <h1>SpinXD Viewer</h1>
+      <p>Development harness: <a href="/harness.html">/harness.html</a></p>
     </main>
-    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

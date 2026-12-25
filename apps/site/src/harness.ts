@@ -1,4 +1,4 @@
-import "./style.css";
+import "./harness.css";
 
 import { beatToTime, validateTimeline, type Timeline } from "spinxd-chart";
 import {
