@@ -157,40 +157,55 @@ The renderer must never branch on raw SRTB fields. If a chart cannot be represen
 
 ## Public API shape
 
-The sketches below show intent, not final names.
-
 ### JavaScript API
 
 ```ts
 import { createViewer } from "spinxd-viewer";
 
-const viewer = createViewer(container, {
-  chart: srtbData,       // File, Blob, ArrayBuffer, raw text/object or Timeline
-  audio: audioData,      // File, Blob, ArrayBuffer or URL
-  difficulty: "expert",  // optional, defaults decided later
-  controls: true,        // built-in controls overlay
+const viewer = createViewer(document.querySelector("#preview")!, {
+  chart: srtbData,       // Timeline, raw SRTB text/bytes/object, File/Blob or URL
+  audio: audioData,      // File/Blob, ArrayBuffer/bytes or URL
+  difficulty: "expert",  // optional active slot number or label; defaults to first active
+  controls: true,        // built-in controls overlay; false hides it
+  playbackRate: 1,
+  volume: 1,
+  muted: false,
 });
 
+await viewer.ready;
 viewer.play();
 viewer.pause();
 viewer.restart();
-viewer.seek(42.5);          // seconds, resumes if playing
-viewer.setTime(42.5);       // set current time without starting playback
+viewer.seek(42.5);          // keeps playing if already playing
+viewer.setTime(42.5);       // host-driven time; pauses and does not start playback
 viewer.setPlaybackRate(0.75);
 viewer.setVolume(0.8);
 viewer.setMuted(true);
-viewer.getDifficulties();   // active difficulty entries in the chart
-viewer.setDifficulty("hard");
+viewer.getDifficulties();   // active difficulty entries only
+viewer.difficulty;          // current entry or null before ready
+viewer.setDifficulty("hard"); // slot number or case-insensitive label, keeps time and state
+viewer.on("ended", () => {});
 viewer.destroy();
 ```
 
-- `createViewer` returns a controller. Whether creation is synchronous with a ready promise or asynchronous is decided in the API chunk.
-- Events cover readiness, time updates, play and pause, ending, difficulty changes and errors.
-- `controls: false` hides the overlay for hosts using their own UI.
-- Host-driven mode exposes a way to push time updates and disable internal audio transport.
-- The API supports everything the built-in controls do, so hosts are never forced to use our overlay.
+- `createViewer` is synchronous and returns a controller with a `ready: Promise<void>`. The promise resolves after the chart and audio are loaded, the scene is ready and (when enabled) controls are mounted; load failures reject it and emit `error`.
+- Chart input accepts a parsed Timeline, raw SRTB JSON text/bytes/object, `File`/`Blob`, `URL` or URL string. Strings starting with `{` or `[` are parsed as inline chart text; other strings are fetched as URLs.
+- Audio input accepts `ArrayBuffer`, typed-array views, `Blob`/`File`, `URL` or URL string and is decoded through Web Audio. Missing, malformed or undecodable inputs reject with clear errors and show the viewer error state.
+- Options validate eagerly where structural (`chart`/`audio` required, positive playback rate, finite volume, boolean flags); difficulty resolution happens after the Timeline loads.
+- Methods called before `ready` resolve throw `Viewer is not ready yet`; methods called after `destroy` throw a destroyed error. Destroying stops animation frames and audio, releases GPU/audio resources, clears listeners and removes the viewer root.
+- Events are `ready`, `timeupdate`, `play`, `pause`, `ended`, `seek`, `ratechange`, `volumechange`, `difficultychange` and `error`. `on` returns an unsubscribe function; `off` removes a listener.
+- `difficulty` selection accepts an active slot number or a case-insensitive label. Inactive slots are never listed or accepted. Switching keeps the current time and play/pause state, swaps the scene difficulty without reloading and emits `difficultychange`.
+- `controls: false` hides the overlay for hosts using their own UI. Host-driven time uses `setTime`, which pauses active playback, seeks and renders without starting internal playback.
+- Importing the package is safe on a server: DOM, WebGL and Web Audio are only touched inside `createViewer`.
 
-### Custom element
+### Built-in controls
+
+- Mounted in the viewer's Shadow DOM, enabled by default and hidden with `controls: false`.
+- Controls cover Play/Pause (Replay after ending), Restart, timeline scrubber with current and total time, playback speed, volume, mute and a difficulty selector shown only when more than one active difficulty exists.
+- Keyboard shortcuts: Space toggles play/pause; Left/Right arrows seek by 5 seconds when focus is not inside a control.
+- Touch-friendly targets (at least 40px), responsive wrapping on narrow viewports, focus-visible outlines and `role="status"`/`role="alert"` loading and error states.
+
+### Custom element (chunk 12, planned)
 
 ```html
 <script type="module" src="/path/to/element.js"></script>

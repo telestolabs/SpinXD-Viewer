@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 8 is done. Chunk 9 is next.
+Chunk 9 is done (time-boxed visual pass; extra glow polish moved to the backlog). Chunk 10 is done. Chunk 11 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -27,8 +27,8 @@ Chunk 8 is done. Chunk 9 is next.
 | 6 | Scene and time mapping | Done (2026-12-23) |
 | 7 | Basic notes | Done (2026-12-23) |
 | 8 | Advanced notes | Done (2026-12-24) |
-| 9 | Default-look and readability pass | Planned |
-| 10 | Public API and built-in controls | Planned |
+| 9 | Default-look and readability pass | Done (2026-12-25) |
+| 10 | Public API and built-in controls | Done (2026-12-25) |
 | 11 | Standalone site and demo | Planned |
 | 12 | Custom element | Planned |
 | 13 | Hardening and cross-browser pass | Planned |

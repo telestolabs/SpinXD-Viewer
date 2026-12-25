@@ -5,17 +5,17 @@ An open-source, embeddable 3D previewer for Spin Rhythm XD charts that runs in t
 SpinXD Viewer plays a chart alongside its song and renders a game-style view of the highway, wheel and notes. The goal is a simple previewer that anyone can drop into a website, editor or community tool, in the same spirit as ArcViewer for Beat Saber.
 
 > [!NOTE]
-> SpinXD Viewer is in early development. The workspace scaffold, chart package (Timeline, SRTB reader and writer), transport and clock, and a scrubbable scene harness are in place, but there is no public viewer build, embeddable API or release yet. The API examples below show the intended shape, not something that exists today.
+> SpinXD Viewer is in early development. The chart package (Timeline, SRTB reader and writer), scene renderer, transport, public `createViewer` API and built-in controls are in place. The `<spinxd-viewer>` custom element, standalone site/demo, packaging and 0.1.0 release are still planned.
 
 ## Planned features
 
 - Load a `.srtb` chart and its audio from files, blobs or URLs.
 - Preview every active difficulty in the chart and switch between them at any time, including mid-playback, without losing your place.
 - Render a readable 3D gameplay-style view close to the game's default look, with a simple original backdrop.
-- Audio-synced playback with built-in player controls: play and pause, restart, timeline scrubber, speed, volume, mute and keyboard shortcuts.
-- Sensible built-in controls, plus a JavaScript API for hosts that want to use their own UI.
-- A `<spinxd-viewer>` custom element for plain HTML pages.
-- A standalone viewer site and demo, with an iframe embed page later.
+- Built-in player controls: play and pause, restart, timeline scrubber, speed, volume, mute, difficulty selector, keyboard shortcuts and touch-friendly targets.
+- A JavaScript API (`createViewer`) for hosts that want to use their own UI, including host-driven `setTime` updates.
+- A `<spinxd-viewer>` custom element for plain HTML pages (planned).
+- A standalone viewer site and demo, with an iframe embed page later (planned).
 - One installable viewer package, with no Three.js setup or SRTB parsing required by the host.
 - A reusable chart package that reads format 0, legacy and format 2 `.srtb` files, validates the shared Timeline model and writes modern format 2 `.srtb` files for tools such as SpinXD Generator.
 - Accept an already-parsed timeline from editors and tools, so unsaved charts can be previewed live.
@@ -33,11 +33,11 @@ SpinXD Viewer plays a chart alongside its song and renders a game-style view of 
 
 See [docs/scope.md](docs/scope.md) for the MVP boundary, acceptance criteria and later ideas.
 
-## Intended usage
+## Usage
 
-The package and element names below are working names and are not final.
+The JavaScript API is available now. The `<spinxd-viewer>` custom element below is planned for chunk 12.
 
-### Plain HTML
+### Plain HTML (planned custom element)
 
 ```html
 <script type="module" src="https://cdn.example/spinxd-viewer/element.js"></script>
@@ -57,18 +57,25 @@ Importing the element entry registers `<spinxd-viewer>`. It fetches the files, p
 import { createViewer } from "spinxd-viewer";
 
 const viewer = createViewer(document.querySelector("#preview")!, {
-  chart: srtbFile,   // File, Blob, ArrayBuffer, raw text/object or a parsed timeline
+  chart: srtbFile,   // Timeline, raw SRTB text/bytes/object, File/Blob or URL
   audio: audioFile,  // File, Blob, URL or ArrayBuffer
   difficulty: "expert",
-  controls: true,
+  controls: true,    // set false to hide built-in controls and drive the API yourself
 });
 
+await viewer.ready;
 viewer.play();
-viewer.seek(42.5);
+viewer.seek(42.5);          // keeps playing if already playing
+viewer.setTime(42.5);       // host-driven time without starting playback
 viewer.setPlaybackRate(0.75);
+viewer.setVolume(0.8);
+viewer.setMuted(true);
 viewer.setDifficulty("hard");
+viewer.on("ended", () => console.log("finished"));
 viewer.destroy();
 ```
+
+`createViewer` is synchronous and returns a controller with a `ready` promise. `seek` preserves the current play/pause state, `setTime` is for host-driven preview and does not start playback, and difficulty switching keeps the current time. Built-in controls appear in Shadow DOM by default and include play/pause, restart, scrubber with times, speed, volume, mute, a difficulty selector when more than one active difficulty exists, and Space/Left/Right keyboard shortcuts.
 
 The audio is always passed explicitly: a `.srtb` references its audio clip by name but does not contain the song. URL loading requires the files to be same-origin or served with CORS headers; hosts can pass a `File` or `Blob` instead.
 
@@ -96,7 +103,7 @@ npm test
 npm run test:e2e
 ```
 
-`npm run dev` starts the Vite scene harness from `apps/site`, loading committed synthetic Timeline fixtures into the Three.js scene with a fixture selector (basic timing notes, all note types or dense readability), a time scrubber and Play/Pause using a generated click track aligned to the fixture timing. Before the first browser test run, install Chromium with `npx playwright install chromium`. `npm test` runs the Vitest unit suites (chart, validators, SRTB reader/writer, transport, scene layout, basic/advanced note placement and dynamic buffers), and `npm run test:e2e` runs the Playwright harness, fixture switching, audio playback, deterministic scrub and resize checks against the built workspace packages.
+`npm run dev` starts the Vite site from `apps/site`. The root page is a scene harness loading synthetic Timeline fixtures (basic timing notes, all note types or dense readability) into the Three.js scene with a fixture selector, scrubber and Play/Pause click track. `/viewer.html` exercises the public `createViewer` API and built-in controls with the multi-difficulty RemiXD fixture. Before the first browser test run, install Chromium with `npx playwright install chromium`. `npm test` runs the Vitest unit suites (chart, validators, SRTB reader/writer, transport, viewer loader/difficulty/controls helpers, scene layout, note placement and dynamic buffers), and `npm run test:e2e` runs Playwright coverage for the scene harness, viewer API, built-in controls, keyboard shortcuts, difficulty switching, errors, destroy and deterministic rendering.
 
 ## Documentation
 

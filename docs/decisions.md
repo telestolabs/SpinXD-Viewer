@@ -28,6 +28,7 @@ This file records choices that shape SpinXD Viewer and keeps open questions visi
 | D20 | SRTB writer and handoff | The writer lands in Phase 2 as chunk 4b, not post-MVP, because SpinXD Generator depends on it. The reader accepts format 0, legacy absent-format and format 2; the writer emits modern format 2 `binaryNotes` at 100,000 ticks per second. Round trips preserve notes, pairing, timing markers, metadata, difficulty slots, clip data and asset references; legacy unknown-field preservation is best effort. Generator consumes the chart package as a packed npm tarball or an early `0.x` npm release. |
 | D21 | Timeline v1 contract | Timeline v1 is versioned JSON with an explicit audio-clip-seconds time base and offset, shared chart timing, ordered 5- or 6-slot difficulties, a flat ordered semantic note list with pairing and durations, strict runtime validators, timing helpers and optional write-only `extensions` bags for best-effort legacy fields. See [timeline.md](timeline.md). |
 | D22 | Transport and clock | One `Transport` interface (`paused`, `playing`, `ended`) backs both Web Audio and host-driven playback. The Web Audio transport decodes audio inputs, uses `AudioBufferSourceNode`/`GainNode` with an injected `AudioContext` clock and sets `playbackRate` so pitch follows speed. Host-driven transport receives pushed time and duration. Frame time is used only for bounded interpolation, never accumulated. |
+| D23 | Viewer API and controls | `createViewer(container, options)` is synchronous and returns a controller with a `ready` promise, playback/difficulty/volume/rate methods, `on`/`off` events and `destroy`. `seek` preserves play state; `setTime` is host-driven time that pauses without starting playback. Difficulty selection accepts an active slot or case-insensitive label, defaults to the first active slot and preserves time/state when switching. Built-in Shadow DOM controls are enabled by default, hidden with `controls: false`, styled without a UI framework and include play/pause, restart, scrubber with times, speed, volume, mute, conditional difficulty selector and Space/arrow keyboard shortcuts. |
 
 ## Notes on key decisions
 
@@ -100,6 +101,12 @@ Unknown or legacy fields can be stored in optional JSON-only `extensions` bags o
 
 Host-driven playback implements the same interface through `HostTransport`, adding `setTime` and `setDuration` so an editor can push its own transport time. Frame timestamps are only used for bounded interpolation between authoritative clock samples (never accumulated as transport time).
 
+### Viewer API and controls (D23)
+
+`createViewer(container, options)` creates its own Shadow DOM root inside the container and returns synchronously so hosts can attach listeners before async loading finishes. The `ready` promise resolves once chart and audio are loaded, the scene is initialized and controls are mounted; load failures show an error state, emit `error` and reject `ready`. The chart loader accepts a parsed Timeline, raw SRTB JSON text/bytes/objects, files/blobs, URLs and URL strings; audio is decoded through Web Audio. Events cover ready, time updates, play, pause, ended, seek, rate, volume, difficulty changes and errors.
+
+Host-driven time uses `setTime`, which pauses active playback and updates the renderer without starting audio. The built-in controls live in the same Shadow DOM, default on, and expose every action through the public API so hosts can set `controls: false` and use their own UI.
+
 ### Visual bar and content policy (D6, D7, D17)
 
 The viewer exists to show the general shape and timing of a mapping, not to play or render the game. Timing, lanes, colours, note types and readability matter. Exact glow, particles, shaders and stage recreations do not. Chunk 9 is therefore a readable default-look pass, not an open-ended visual accuracy project.
@@ -130,8 +137,6 @@ SpinXD Generator's plan currently records AGPL-3.0-or-later while this repositor
 These do not block documentation or initial scaffolding, but should be settled before they become expensive to change.
 
 - Final package names, npm scope, custom element tag and site domain. The chart package name and scope are needed earlier than the viewer release so Generator can consume it after chunk 4b.
-- Exact public API names, options, controller methods and events, including whether `createViewer` returns synchronously and how readiness is reported.
-- Default difficulty selection, exact built-in control layout and keyboard bindings.
 - Handling of multiple audio clips and clip transitions in the MVP parser and renderer.
 - Whether Generator consumes the chart package from a packed tarball or an early `0.x` npm release, and when that release is cut.
 - Whether and when zip or game-backup loading becomes a first-class input.
