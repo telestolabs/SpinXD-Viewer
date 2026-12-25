@@ -340,8 +340,8 @@ if (audioParam) audioUrlInput.value = audioParam;
 if (chartParam && audioParam) {
   loadFromUrls(chartParam, audioParam);
 } else {
+  loadDemo();
   if (chartParam || audioParam) {
     showAlert("Provide both chart and audio URL parameters. Loading the demo instead.");
   }
-  loadDemo();
 }
