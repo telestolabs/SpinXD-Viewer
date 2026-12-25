@@ -8,5 +8,6 @@ describe("scene palette", () => {
     expect(SCENE_PALETTE.track.neonRail).toBe(SCENE_BRAND_COLOR);
     expect(SCENE_PALETTE.track.flowAccent).toBe(SCENE_BRAND_COLOR);
     expect(SCENE_PALETTE.wheel.outerGlow).toBe(SCENE_BRAND_COLOR);
+    expect(SCENE_PALETTE.sky.horizonGlow).toBe(SCENE_BRAND_COLOR);
   });
 });

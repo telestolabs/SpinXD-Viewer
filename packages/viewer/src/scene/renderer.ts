@@ -1,5 +1,6 @@
 import {
   ACESFilmicToneMapping,
+  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   Color,
@@ -18,7 +19,8 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
+  Points,
+  PointsMaterial,
   Quaternion,
   Scene,
   Shape,
@@ -153,6 +155,55 @@ const createAccentMaterial = (options: MeshBasicMaterialParameters = {}): MeshBa
     toneMapped: false,
     ...options,
   });
+
+const createSeededRandom = (seed: number): (() => number) => {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+const createBackdropGlowGeometry = (): BufferGeometry => {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const segments = 40;
+  const rings = [
+    { radius: 0.38, alpha: 0.3 },
+    { radius: 0.72, alpha: 0.08 },
+    { radius: 1, alpha: 0 },
+  ];
+  positions.push(0, 0, 0);
+  colors.push(1, 1, 1, 0.55);
+  for (const ring of rings) {
+    for (let segment = 0; segment < segments; segment += 1) {
+      const angle = (segment / segments) * Math.PI * 2;
+      positions.push(Math.cos(angle) * ring.radius, Math.sin(angle) * ring.radius, 0);
+      colors.push(1, 1, 1, ring.alpha);
+    }
+  }
+  const vertexAt = (ring: number, segment: number): number =>
+    1 + ring * segments + (segment % segments);
+  for (let segment = 0; segment < segments; segment += 1) {
+    const next = segment + 1;
+    indices.push(0, vertexAt(0, segment), vertexAt(0, next));
+    for (let ring = 0; ring < rings.length - 1; ring += 1) {
+      const inner = vertexAt(ring, segment);
+      const innerNext = vertexAt(ring, next);
+      const outer = vertexAt(ring + 1, segment);
+      const outerNext = vertexAt(ring + 1, next);
+      indices.push(inner, outer, outerNext, inner, outerNext, innerNext);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 4));
+  geometry.setIndex(indices);
+  return geometry;
+};
 
 const createArcBandShape = (
   innerRadius: number,
@@ -578,6 +629,23 @@ class ThreeSceneRenderer implements SceneRenderer {
   private readonly tempEuler = new Euler();
   private readonly tempScale = new Vector3(1, 1, 1);
   private readonly tempColor = new Color();
+  private backdropStarLayers: Array<{
+    geometry: BufferGeometry;
+    basePositions: Float32Array;
+    baseColors: Float32Array;
+    phases: Float32Array;
+    speeds: Float32Array;
+    drift: number;
+  }> = [];
+  private readonly backdropGlowMaterials: Array<{
+    mesh: Mesh;
+    material: MeshBasicMaterial;
+    basePosition: Vector3;
+    phase: number;
+    drift: number;
+    opacity: number;
+    pulse: number;
+  }> = [];
   private readonly resizeObserver: ResizeObserver | null = null;
   private readonly windowResizeListener: (() => void) | null = null;
   private timeline: Timeline | null = null;
@@ -613,7 +681,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.scene.fog = new FogExp2(SCENE_PALETTE.fog.color, SCENE_PALETTE.fog.density);
 
     const [cameraX, cameraY, cameraZ] = SCENE_LAYOUT.cameraPosition;
-    this.camera = new PerspectiveCamera(SCENE_LAYOUT.cameraFov, 16 / 9, 0.1, 100);
+    this.camera = new PerspectiveCamera(SCENE_LAYOUT.cameraFov, 16 / 9, 0.1, 160);
     this.camera.position.set(cameraX, cameraY, cameraZ);
     const [lookX, lookY, lookZ] = SCENE_LAYOUT.cameraLookAt;
     this.camera.lookAt(lookX, lookY, lookZ);
@@ -823,6 +891,7 @@ class ThreeSceneRenderer implements SceneRenderer {
 
   private updateSceneForTime(): void {
     const advanced = this.notes.length > 0 ? advancedNotesAt(this.notes, this.currentTime) : [];
+    this.updateBackdrop();
     this.updateFlowRows();
     this.updateNotes();
     this.updateHolds(advanced);
@@ -1497,17 +1566,204 @@ class ThreeSceneRenderer implements SceneRenderer {
   }
 
   private buildEnvironment(): void {
-    const materials = SCENE_PALETTE.materials;
-    const floorMaterial = this.trackMaterial(
-      createSurfaceMaterial({
-        color: SCENE_PALETTE.track.floor,
-        roughness: materials.floorRoughness,
-        metalness: materials.floorMetalness,
-      }),
+    this.buildBackdrop();
+  }
+
+  private buildBackdrop(): void {
+    const sky = SCENE_PALETTE.sky;
+    const camera = this.camera;
+    camera.updateMatrixWorld();
+    const forward = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    const tanHalfFov = Math.tan((SCENE_LAYOUT.cameraFov * Math.PI) / 360);
+    const aspect = 16 / 9;
+    const pointAt = (ndcX: number, ndcY: number, depth: number): Vector3 =>
+      new Vector3()
+        .copy(camera.position)
+        .addScaledVector(forward, depth)
+        .addScaledVector(right, ndcX * depth * tanHalfFov * aspect)
+        .addScaledVector(up, ndcY * depth * tanHalfFov);
+    const random = createSeededRandom(0x51a7c0de);
+
+    const glowGeometry = this.trackGeometry(createBackdropGlowGeometry());
+    const addGlow = (
+      ndcX: number,
+      ndcY: number,
+      depth: number,
+      fractionX: number,
+      fractionY: number,
+      color: string,
+      opacity: number,
+      pulse: number,
+      drift: number,
+    ): void => {
+      const material = this.trackMaterial(
+        createAccentMaterial({
+          color,
+          vertexColors: true,
+          transparent: true,
+          opacity,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+          side: DoubleSide,
+        }),
+      );
+      const mesh = new Mesh(glowGeometry, material);
+      const position = pointAt(ndcX, ndcY, depth);
+      mesh.position.copy(position);
+      mesh.quaternion.copy(camera.quaternion);
+      mesh.scale.set(fractionX * depth * tanHalfFov * aspect, fractionY * depth * tanHalfFov, 1);
+      this.scene.add(mesh);
+      this.backdropGlowMaterials.push({
+        mesh,
+        material,
+        basePosition: position.clone(),
+        phase: random() * Math.PI * 2,
+        drift,
+        opacity,
+        pulse,
+      });
+    };
+
+    // horizon bands and soft nebula glows spread across the whole frame
+    addGlow(
+      0,
+      0.24,
+      138,
+      1.25,
+      0.44,
+      sky.horizonGlowSecondary,
+      sky.horizonSecondaryOpacity,
+      sky.horizonSecondaryPulse,
+      0.5,
     );
-    const floor = this.addMesh(this.scene, new PlaneGeometry(200, 200), floorMaterial);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, -1, -40);
+    addGlow(
+      0,
+      0.34,
+      132,
+      0.85,
+      0.27,
+      sky.horizonGlow,
+      sky.horizonGlowOpacity,
+      sky.horizonGlowPulse,
+      0.4,
+    );
+    addGlow(-0.64, 0.56, 140, 0.74, 0.56, sky.horizonGlowSecondary, 0.12, 0.02, 1.8);
+    addGlow(0.68, 0.14, 145, 0.64, 0.52, sky.nebulaViolet, 0.12, 0.02, 2);
+    addGlow(-0.6, -0.58, 136, 0.8, 0.54, sky.horizonGlowSecondary, 0.11, 0.02, 1.7);
+    addGlow(0.62, -0.62, 142, 0.72, 0.5, sky.nebulaViolet, 0.1, 0.015, 1.9);
+    addGlow(0.06, -0.16, 148, 0.56, 0.7, sky.horizonGlow, 0.06, 0.01, 2.2);
+
+    const starRgb = toLinearRgb(sky.star);
+    const coolRgb = toLinearRgb(sky.starCool);
+    const accentRgb = toLinearRgb(sky.starAccent);
+    const addStarLayer = (
+      count: number,
+      depthMin: number,
+      depthMax: number,
+      size: number,
+      opacity: number,
+      drift: number,
+    ): void => {
+      const basePositions = new Float32Array(count * 3);
+      const baseColors = new Float32Array(count * 3);
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const phases = new Float32Array(count);
+      const speeds = new Float32Array(count);
+      for (let index = 0; index < count; index += 1) {
+        const offset = index * 3;
+        const ndcX = (random() * 2 - 1) * 1.2;
+        const ndcY = (random() * 2 - 1) * 1.2;
+        const depth = depthMin + random() * (depthMax - depthMin);
+        const position = pointAt(ndcX, ndcY, depth);
+        basePositions[offset] = position.x;
+        basePositions[offset + 1] = position.y;
+        basePositions[offset + 2] = position.z;
+        const pick = random();
+        const color = pick < 0.14 ? accentRgb : pick < 0.38 ? coolRgb : starRgb;
+        const brightness = 0.45 + random() * 0.55;
+        baseColors[offset] = color[0] * brightness;
+        baseColors[offset + 1] = color[1] * brightness;
+        baseColors[offset + 2] = color[2] * brightness;
+        phases[index] = random() * Math.PI * 2;
+        speeds[index] = 0.5 + random() * 1.8;
+      }
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+      this.trackGeometry(geometry);
+      const material = this.trackMaterial(
+        new PointsMaterial({
+          size,
+          sizeAttenuation: true,
+          vertexColors: true,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          toneMapped: false,
+          fog: false,
+        }),
+      );
+      const points = new Points(geometry, material);
+      points.frustumCulled = false;
+      this.scene.add(points);
+      this.backdropStarLayers.push({
+        geometry,
+        basePositions,
+        baseColors,
+        phases,
+        speeds,
+        drift,
+      });
+    };
+    addStarLayer(300, 108, 150, 0.58, 0.62, 1);
+    addStarLayer(90, 92, 125, 0.95, 0.82, 1.6);
+  }
+
+  private updateBackdrop(): void {
+    const time = this.currentTime;
+    const beat = this.timeline ? timeToBeat(this.timeline, time) : time * 2;
+    const beatPhase = beat - Math.floor(beat);
+    const pulse = Math.pow(1 - beatPhase, 3);
+    for (const glow of this.backdropGlowMaterials) {
+      glow.material.opacity = glow.opacity + glow.pulse * pulse;
+      glow.mesh.position.set(
+        glow.basePosition.x + Math.sin(time * 0.045 + glow.phase) * glow.drift * 1.6,
+        glow.basePosition.y + Math.cos(time * 0.038 + glow.phase * 1.3) * glow.drift,
+        glow.basePosition.z,
+      );
+    }
+    for (const layer of this.backdropStarLayers) {
+      const positionAttribute = layer.geometry.getAttribute("position");
+      const colorAttribute = layer.geometry.getAttribute("color");
+      if (!positionAttribute || !colorAttribute) continue;
+      const positions = positionAttribute.array as Float32Array;
+      const colors = colorAttribute.array as Float32Array;
+      const count = layer.phases.length;
+      for (let index = 0; index < count; index += 1) {
+        const offset = index * 3;
+        const phase = layer.phases[index] ?? 0;
+        const speed = layer.speeds[index] ?? 1;
+        positions[offset] =
+          (layer.basePositions[offset] ?? 0) + Math.sin(time * 0.09 + phase) * layer.drift;
+        positions[offset + 1] =
+          (layer.basePositions[offset + 1] ?? 0) +
+          Math.cos(time * 0.07 + phase * 1.3) * layer.drift * 0.7;
+        positions[offset + 2] =
+          (layer.basePositions[offset + 2] ?? 0) +
+          Math.sin(time * 0.05 + phase * 0.6) * layer.drift * 0.5;
+        const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * speed + phase));
+        colors[offset] = (layer.baseColors[offset] ?? 0) * twinkle;
+        colors[offset + 1] = (layer.baseColors[offset + 1] ?? 0) * twinkle;
+        colors[offset + 2] = (layer.baseColors[offset + 2] ?? 0) * twinkle;
+      }
+      positionAttribute.needsUpdate = true;
+      colorAttribute.needsUpdate = true;
+    }
   }
 
   private buildHighway(): Group {

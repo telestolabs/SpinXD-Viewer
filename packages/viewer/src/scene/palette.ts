@@ -89,4 +89,17 @@ export const SCENE_PALETTE = {
     beatHoldBeam: 0.58,
     zoneBase: 0.26,
   },
+  sky: {
+    horizonGlow: SCENE_BRAND_COLOR,
+    horizonGlowSecondary: "#4d6bff",
+    nebulaViolet: "#7b4dff",
+    horizonGlowOpacity: 0.34,
+    horizonGlowPulse: 0.16,
+    horizonSecondaryOpacity: 0.18,
+    horizonSecondaryPulse: 0.07,
+    star: "#dbe8ff",
+    starCool: "#9fb6ff",
+    starAccent: SCENE_BRAND_COLOR,
+    starOpacity: 0.78,
+  },
 } as const;
