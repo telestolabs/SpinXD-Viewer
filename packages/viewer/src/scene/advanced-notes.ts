@@ -16,10 +16,8 @@ import {
   SCENE_LAYOUT,
   approachLocalZAt,
   noteBehindTravelTime,
-  noteLaneIndex,
   noteLaneX,
   noteVisibleAt,
-  tapNoteLaneX,
 } from "./layout.js";
 
 export type ZoneNoteKind = "spinRight" | "spinLeft" | "scratch";
@@ -28,7 +26,6 @@ export interface AdvancedNotePoint {
   time: number;
   column: number;
   color: TimelineNoteColor;
-  laneIndex: number;
   laneX: number;
   localZ: number;
 }
@@ -60,7 +57,6 @@ export interface ZonePlacement {
   zoneKind: ZoneNoteKind;
   color: TimelineNoteColor;
   column: number;
-  laneIndex: number;
   laneX: number;
   startTime: number;
   endTime: number;
@@ -150,8 +146,7 @@ const createPoint = (
   time: note.time,
   column: note.column,
   color: note.color,
-  laneIndex: noteLaneIndex(note.column, note.color),
-  laneX: tapNoteLaneX(note.column, note.color),
+  laneX: noteLaneX(note.column),
   localZ: approachLocalZAt(note.time, currentTime),
 });
 
@@ -221,6 +216,7 @@ const createHoldPlacement = (
   const visibleEndTime = visibleEndTimeAt(endTime, currentTime);
   const startVisible = isNoteVisibleAt(startTime, currentTime);
   const endVisible = isNoteVisibleAt(endTime, currentTime);
+  const holdColor = group.start.color;
 
   const segments: HoldSegmentPlacement[] = [];
   for (let index = 0; index < nodes.length - 1; index += 1) {
@@ -236,7 +232,7 @@ const createHoldPlacement = (
     const curve = source.kind === "holdEnd" ? "default" : source.curve;
     segments.push({
       curve,
-      color: start.color,
+      color: holdColor,
       start,
       end,
       visibleStart: Math.min(1, Math.max(0, (segmentStart - start.time) / span)),
@@ -284,8 +280,7 @@ const createZonePlacement = (
     zoneKind: note.kind,
     color: note.color,
     column: note.column,
-    laneIndex: noteLaneIndex(note.column, note.color),
-    laneX: noteLaneX(note.column, note.color),
+    laneX: noteLaneX(note.column),
     startTime,
     endTime,
     duration: endTime - startTime,

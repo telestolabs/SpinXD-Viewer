@@ -107,44 +107,30 @@ export const highwayCurveY = (
   return Math.sqrt(radius * radius - x * x) - radius;
 };
 
-const positiveModulo = (value: number, modulus: number): number =>
-  ((value % modulus) + modulus) % modulus;
-
 export type SceneNoteColor = "blue" | "red";
 
-export const noteLaneIndex = (
+export const noteColumnX = (
   column: number,
-  color: SceneNoteColor,
-  laneCount: number = SCENE_LAYOUT.highwayLaneCount,
+  width: number = SCENE_LAYOUT.highwayWidth,
+  divisions: number = SCENE_LAYOUT.highwayLaneCount,
 ): number => {
   assertFinite(column, "column");
   if (!Number.isInteger(column)) {
     throw new RangeError("column must be an integer");
   }
-  if (color !== "blue" && color !== "red") {
-    throw new RangeError('color must be "blue" or "red"');
+  assertFinite(width, "width");
+  if (width <= 0) {
+    throw new RangeError("width must be greater than 0");
   }
-  assertPositiveInteger(laneCount, "laneCount");
-  const colorShift = color === "red" ? 4 : 0;
-  return positiveModulo(column + colorShift, laneCount);
+  assertPositiveInteger(divisions, "divisions");
+  return (-column * width) / divisions;
 };
 
 export const noteLaneX = (
   column: number,
-  color: SceneNoteColor,
-  laneCount: number = SCENE_LAYOUT.highwayLaneCount,
   width: number = SCENE_LAYOUT.highwayWidth,
-): number => laneCenterX(noteLaneIndex(column, color, laneCount), laneCount, width);
-
-export const tapNoteLaneX = (
-  column: number,
-  color: SceneNoteColor,
-  laneCount: number = SCENE_LAYOUT.highwayLaneCount,
-  width: number = SCENE_LAYOUT.highwayWidth,
-): number => {
-  const center = noteLaneX(column, color, laneCount, width);
-  return center - Math.sign(center) * (width / laneCount) * 0.5;
-};
+  divisions: number = SCENE_LAYOUT.highwayLaneCount,
+): number => noteColumnX(column, width, divisions);
 
 export const noteApproachSpeed = (
   approachTime: number = SCENE_LAYOUT.noteApproachTime,

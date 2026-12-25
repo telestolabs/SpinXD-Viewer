@@ -39,7 +39,6 @@ const segment = (overrides: Partial<HoldSegmentPlacement> = {}): HoldSegmentPlac
     time: 0,
     column: 0,
     color: "blue" as const,
-    laneIndex: 0,
     laneX: 1,
     localZ: 0,
   };
@@ -121,15 +120,14 @@ describe("advancedNotesAt", () => {
       color: "red",
     });
     expect(hold.start.localZ).toBeCloseTo(-0.8, 9);
-    expect(hold.start.laneIndex).toBe(2);
-    expect(hold.start.laneX).toBeCloseTo(-0.475, 9);
+    expect(hold.start.laneX).toBeCloseTo(0.95, 9);
     expect(hold.end).toMatchObject({
       time: 4.75,
       column: 2,
       color: "red",
     });
     expect(hold.end.localZ).toBeCloseTo(-8.3, 9);
-    expect(hold.end.laneX).toBeCloseTo(0.95, 9);
+    expect(hold.end.laneX).toBeCloseTo(-0.95, 9);
     expect(hold.segments).toHaveLength(2);
     expect(hold.segments[0]).toMatchObject({
       curve: "curve-in",
@@ -137,14 +135,61 @@ describe("advancedNotesAt", () => {
     });
     expect(hold.segments[0]?.visibleStart).toBeCloseTo(0, 9);
     expect(hold.segments[0]?.visibleEnd).toBeCloseTo(1, 9);
-    expect(hold.segments[0]?.end.laneX).toBeCloseTo(0.475, 9);
+    expect(hold.segments[0]?.end.laneX).toBeCloseTo(-0.475, 9);
     expect(hold.segments[1]).toMatchObject({
       curve: "angular",
       color: "red",
     });
     expect(hold.segments[1]?.visibleStart).toBeCloseTo(0, 9);
     expect(hold.segments[1]?.visibleEnd).toBeCloseTo(1, 9);
-    expect(hold.segments[1]?.end.laneX).toBeCloseTo(0.95, 9);
+    expect(hold.segments[1]?.end.laneX).toBeCloseTo(-0.95, 9);
+  });
+
+  it("keeps the hold start colour across raw blue hold points and endpoints", () => {
+    const notes: TimelineNote[] = [
+      note({
+        kind: "holdStart",
+        time: 1,
+        column: 2,
+        color: "red",
+        visible: true,
+        curve: "linear",
+        duration: 1,
+        pairId: "custom-hold",
+      }),
+      note({
+        kind: "holdPoint",
+        time: 1.5,
+        column: 0,
+        color: "blue",
+        visible: true,
+        curve: "linear",
+        pairId: "custom-hold",
+      }),
+      note({
+        kind: "holdEnd",
+        time: 2,
+        column: -2,
+        color: "blue",
+        visible: true,
+        release: true,
+        pairId: "custom-hold",
+      }),
+    ];
+    const placement = advancedNotesAt(notes, 1).find(
+      (entry): entry is HoldPlacement => entry.kind === "hold" && entry.pairId === "custom-hold",
+    );
+    expect(placement).toBeDefined();
+    if (!placement) return;
+    expect(placement.start.column).toBe(2);
+    expect(placement.start.laneX).toBeCloseTo(-0.95, 9);
+    expect(placement.end.column).toBe(-2);
+    expect(placement.end.laneX).toBeCloseTo(0.95, 9);
+    expect(placement.segments).toHaveLength(2);
+    expect(placement.segments[0]?.color).toBe("red");
+    expect(placement.segments[0]?.end.laneX).toBeCloseTo(0, 9);
+    expect(placement.segments[1]?.color).toBe("red");
+    expect(placement.segments[1]?.end.laneX).toBeCloseTo(0.95, 9);
   });
 
   it("pairs beat holds and preserves plain versus release endings", () => {
@@ -215,8 +260,7 @@ describe("advancedNotesAt", () => {
       startVisible: true,
       endVisible: true,
     });
-    expect(spin?.laneIndex).toBe(0);
-    expect(spin?.laneX).toBeCloseTo(-1.6625, 9);
+    expect(spin?.laneX).toBeCloseTo(0, 9);
 
     const scratch = advancedNotesAt(loadNotes("format0-all-notes"), 3.4).find(
       (placement): placement is ZonePlacement =>
@@ -359,8 +403,8 @@ describe("advancedNotesAt", () => {
     expect(hold.pairId).toBe("visible-hold");
     expect(hold.segments).toHaveLength(1);
     expect(hold.segments[0]).toMatchObject({ curve: "linear", visibleStart: 0, visibleEnd: 1 });
-    expect(hold.segments[0]?.start.laneX).toBeCloseTo(-1.425, 9);
-    expect(hold.segments[0]?.end.laneX).toBeCloseTo(-0.475, 9);
+    expect(hold.segments[0]?.start.laneX).toBeCloseTo(0, 9);
+    expect(hold.segments[0]?.end.laneX).toBeCloseTo(-0.95, 9);
   });
 
   it("keeps unseen future holds out of the window", () => {

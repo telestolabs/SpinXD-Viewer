@@ -11,9 +11,7 @@ import {
   SCENE_LAYOUT,
   noteApproachAt,
   noteBehindTravelTime,
-  noteLaneIndex,
   noteLaneX,
-  tapNoteLaneX,
 } from "../../src/scene/layout";
 import { basicNotesAt } from "../../src/scene/notes";
 
@@ -36,29 +34,23 @@ const match = (overrides: Partial<TimelineNote> = {}): TimelineNote =>
     ...overrides,
   }) as TimelineNote;
 
-describe("note lane mapping", () => {
-  it("maps columns and colours to lane indices and positions", () => {
-    expect(noteLaneIndex(0, "blue")).toBe(0);
-    expect(noteLaneIndex(1, "blue")).toBe(1);
-    expect(noteLaneIndex(0, "red")).toBe(4);
-    expect(noteLaneIndex(-1, "blue")).toBe(7);
-    expect(noteLaneIndex(-4, "blue")).toBe(4);
-    expect(noteLaneIndex(7, "blue")).toBe(7);
-    expect(noteLaneIndex(0, "red", 4)).toBe(0);
-    expect(noteLaneX(0, "blue")).toBeCloseTo(-1.6625, 9);
-    expect(noteLaneX(0, "red")).toBeCloseTo(0.2375, 9);
-    expect(noteLaneX(0, "red", 4, 4)).toBeCloseTo(-1.5, 9);
+describe("note column mapping", () => {
+  it("maps signed columns across the highway without colour shifts", () => {
+    expect(noteLaneX(0)).toBeCloseTo(0, 9);
+    expect(noteLaneX(1)).toBeCloseTo(-0.475, 9);
+    expect(noteLaneX(2)).toBeCloseTo(-0.95, 9);
+    expect(noteLaneX(3)).toBeCloseTo(-1.425, 9);
+    expect(noteLaneX(4)).toBeCloseTo(-1.9, 9);
+    expect(noteLaneX(-1)).toBeCloseTo(0.475, 9);
+    expect(noteLaneX(-2)).toBeCloseTo(0.95, 9);
+    expect(noteLaneX(-4)).toBeCloseTo(1.9, 9);
+    expect(noteLaneX(2, 4, 8)).toBeCloseTo(-1, 9);
+    expect(noteLaneX(2, 4, 4)).toBeCloseTo(-2, 9);
 
-    expect(() => noteLaneIndex(0.5, "blue")).toThrow(RangeError);
-    expect(() => noteLaneIndex(0, "blue", 0)).toThrow(RangeError);
-    expect(() => noteLaneIndex(Number.NaN, "blue")).toThrow(RangeError);
-    expect(() => noteLaneIndex(0, "green" as "blue")).toThrow(RangeError);
-
-    expect(tapNoteLaneX(-1, "blue")).toBeCloseTo(1.425, 9);
-    expect(tapNoteLaneX(2, "red")).toBeCloseTo(0.95, 9);
-    expect(tapNoteLaneX(0, "blue")).toBeCloseTo(-1.425, 9);
-    expect(tapNoteLaneX(0, "red")).toBeCloseTo(0, 9);
-    expect(tapNoteLaneX(-1, "red")).toBeCloseTo(0, 9);
+    expect(() => noteLaneX(0.5)).toThrow(RangeError);
+    expect(() => noteLaneX(Number.NaN)).toThrow(RangeError);
+    expect(() => noteLaneX(0, 0)).toThrow(RangeError);
+    expect(() => noteLaneX(0, 4, 0)).toThrow(RangeError);
   });
 });
 
@@ -134,33 +126,41 @@ describe("basicNotesAt", () => {
     expect(placements).toHaveLength(3);
     expect(placements[0]).toMatchObject({
       kind: "match",
-      laneIndex: 5,
       localZ: SCENE_LAYOUT.noteHitZ,
       progress: 0,
       time: 1.5,
       column: 1,
       color: "red",
     });
-    expect(placements[0]?.laneX).toBeCloseTo(0.7125, 9);
+    expect(placements[0]?.laneX).toBeCloseTo(-0.475, 9);
     expect(placements[1]).toMatchObject({
       kind: "tap",
-      laneIndex: 7,
       progress: 0.5 / SCENE_LAYOUT.noteApproachTime,
       time: 2,
       column: -1,
       color: "blue",
     });
-    expect(placements[1]?.laneX).toBeCloseTo(1.6625, 9);
+    expect(placements[1]?.laneX).toBeCloseTo(0.475, 9);
     expect(placements[2]).toMatchObject({
       kind: "beat",
-      laneIndex: 0,
       progress: 1 / SCENE_LAYOUT.noteApproachTime,
       time: 2.5,
       column: 0,
       color: "blue",
     });
-    expect(placements[2]?.laneX).toBeCloseTo(-1.6625, 9);
+    expect(placements[2]?.laneX).toBeCloseTo(0, 9);
     expect(basicNotesAt(notes, 4)).toEqual([]);
+  });
+
+  it("keeps red and blue notes on the same column at the same horizontal position", () => {
+    const notes: TimelineNote[] = [
+      match({ time: 2, column: 2, color: "blue" }),
+      match({ time: 2, column: 2, color: "red" }),
+    ];
+    const placements = basicNotesAt(notes, 2);
+    expect(placements).toHaveLength(2);
+    expect(placements[0]?.laneX).toBeCloseTo(placements[1]?.laneX ?? Number.NaN, 9);
+    expect(placements[0]?.laneX).toBeCloseTo(-0.95, 9);
   });
 
   it("keeps notes moving past the hit line until they pass behind the wheel", () => {

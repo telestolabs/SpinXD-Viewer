@@ -300,10 +300,13 @@ according to the reader policy and report only structural problems.
 - **`colorIndex` / `c`**: `0` blue, `1` red. For `c >= 2`, even values are invisible
   blue and odd values are invisible red; visibility is `c < 2`. Invisible values are
   mostly seen on match notes (`c = 2`/`3`) and occasionally on sliders (`c = 3`).
-- **`column` / `p`**: signed column. The on-track range used by chart tools is `-4`
-  through `4`. Values outside `-5..5` are used for off-track/invisible match-note
-  effects and should be preserved as raw columns. Community tooling derives a lane as
-  `(p + 4 * (colorIndex % 2)) mod 8` for positional notes.
+- **`column` / `p`**: signed column across the track. The on-track range used by chart
+  tools is `-4` through `4`: `0` is the centre, positive columns are left of centre and
+  negative columns are right, `±2` are the two main lanes and `±4` sit on the outer
+  rails. Colours do not affect horizontal position. Values outside `-5..5` are used for
+  off-track/invisible match-note effects and should be preserved as raw columns.
+  SRTBEditor's `(p + 4 * (colorIndex % 2)) mod 8` is a wheel-alignment lane used by its
+  diagnostics, not the horizontal track position.
 - **`m_size` / `s`**: type-dependent. For spin, scratch, beat, tap, match and beat
   release notes, write `0`; legacy charts contain a few non-zero values whose meaning is
   unverified. For sliders and hold points:

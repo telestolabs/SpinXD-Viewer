@@ -50,8 +50,6 @@ import {
   calculateViewport,
   highwayCurveY,
   noteBehindTravelTime,
-  noteLaneX,
-  tapNoteLaneX,
   type SceneViewport,
 } from "./layout.js";
 import {
@@ -955,10 +953,7 @@ class ThreeSceneRenderer implements SceneRenderer {
       const count = placement.kind === "match" ? matchCount : tapCount;
       if (count >= NOTE_INSTANCE_CAPACITY) continue;
 
-      const x =
-        placement.kind === "tap"
-          ? tapNoteLaneX(placement.column, placement.color)
-          : noteLaneX(placement.column, placement.color);
+      const x = placement.laneX;
       const offset = highwayCurveY(x, radius) + (placement.kind === "tap" ? 0.107 : 0.1);
       const under = Math.max(0.0001, radius * radius - x * x);
       const angle = Math.atan(-x / Math.sqrt(under));
@@ -1012,7 +1007,7 @@ class ThreeSceneRenderer implements SceneRenderer {
           releaseCount,
           placement.end.laneX,
           placement.end.localZ,
-          SCENE_PALETTE.holdRelease[placement.end.color],
+          SCENE_PALETTE.holdRelease[placement.start.color],
           HOLD_RELEASE_CENTER_LIFT,
         );
         releaseCount += 1;
