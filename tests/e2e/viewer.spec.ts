@@ -1,0 +1,361 @@
+/// <reference lib="dom" />
+
+import { expect, test, type Page } from "@playwright/test";
+
+interface DifficultyInfo {
+  slot: number;
+  type: number;
+  label: string;
+  rating: number;
+}
+
+interface ViewerBridge {
+  readonly state: "paused" | "playing" | "ended";
+  readonly duration: number;
+  readonly currentTime: number;
+  readonly playbackRate: number;
+  readonly volume: number;
+  readonly muted: boolean;
+  readonly difficulty: DifficultyInfo | null;
+  getDifficulties(): DifficultyInfo[];
+  setDifficulty(selection: number | string): void;
+  play(): Promise<void>;
+  pause(): void;
+  restart(): Promise<void>;
+  seek(time: number): void;
+  setTime(time: number): void;
+  setPlaybackRate(rate: number): void;
+  setVolume(volume: number): void;
+  setMuted(muted: boolean): void;
+  on(type: string, listener: (event: unknown) => void): () => void;
+  off(type: string, listener: (event: unknown) => void): void;
+  destroy(): void;
+}
+
+declare global {
+  interface Window {
+    spinxdViewer?: ViewerBridge;
+    spinxdViewerReady?: boolean;
+    spinxdViewerError?: string;
+    viewerTestEvents?: string[];
+  }
+}
+
+const waitForViewerReady = async (page: Page, query = ""): Promise<void> => {
+  await page.goto(`/viewer.html${query}`);
+  await page.waitForFunction(() => document.body.dataset.ready === "true");
+};
+
+const stateOf = (page: Page) =>
+  page.evaluate(() => {
+    const viewer = window.spinxdViewer;
+    if (!viewer) throw new Error("viewer missing");
+    return {
+      state: viewer.state,
+      time: viewer.currentTime,
+      duration: viewer.duration,
+      rate: viewer.playbackRate,
+      volume: viewer.volume,
+      muted: viewer.muted,
+      difficulty: viewer.difficulty,
+    };
+  });
+
+const setRangeValue = async (page: Page, testId: string, value: string): Promise<void> => {
+  await page.locator(`[data-testid="${testId}"]`).evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement;
+    input.value = nextValue;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, value);
+};
+
+test("viewer API page loads active difficulties and built-in controls", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await waitForViewerReady(page);
+  await expect(page.getByTestId("viewer-page-status")).toContainText("Ready · Sixfold · Hard");
+  await expect(page.getByTestId("viewer-error")).toBeHidden();
+  await expect(page.getByTestId("viewer-controls")).toBeVisible();
+
+  const canvas = page.getByTestId("viewer-canvas");
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(100);
+  expect(box?.height ?? 0).toBeGreaterThan(100);
+
+  const difficulties = await page.evaluate(() => window.spinxdViewer?.getDifficulties() ?? []);
+  expect(difficulties.map((entry) => entry.label)).toEqual(["Hard", "Expert", "XD", "RemiXD"]);
+  expect(difficulties.map((entry) => entry.slot)).toEqual([2, 3, 4, 5]);
+
+  const options = await page.getByTestId("viewer-difficulty").locator("option").allTextContents();
+  expect(options).toEqual(["Hard", "Expert", "XD", "RemiXD"]);
+  await expect(page.getByTestId("viewer-play")).toHaveText("Play");
+  await expect(page.getByTestId("viewer-current-time")).toHaveText("0:00");
+  await expect(page.getByTestId("viewer-total-time")).toHaveText("0:21");
+  expect(errors).toEqual([]);
+});
+
+test("built-in controls drive playback, seek, speed, volume and mute", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await waitForViewerReady(page);
+
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await page.waitForFunction(() => {
+    const viewer = window.spinxdViewer;
+    return viewer?.state === "playing" && viewer.currentTime > 0.15;
+  });
+
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Play");
+  const paused = await stateOf(page);
+  expect(paused.state).toBe("paused");
+  await page.waitForTimeout(150);
+  expect((await stateOf(page)).time).toBeCloseTo(paused.time, 2);
+
+  await setRangeValue(page, "viewer-scrub", "12.5");
+  expect((await stateOf(page)).time).toBeCloseTo(12.5, 1);
+  await expect(page.getByTestId("viewer-current-time")).toHaveText("0:12");
+
+  await page.getByTestId("viewer-speed").selectOption("1.5");
+  expect((await stateOf(page)).rate).toBe(1.5);
+
+  await setRangeValue(page, "viewer-volume", "0.35");
+  expect((await stateOf(page)).volume).toBeCloseTo(0.35, 2);
+
+  await page.getByTestId("viewer-mute").click();
+  expect(await page.evaluate(() => window.spinxdViewer?.muted)).toBe(true);
+  await expect(page.getByTestId("viewer-mute")).toHaveText("Unmute");
+  await expect(page.getByTestId("viewer-mute")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("viewer-mute").click();
+  expect(await page.evaluate(() => window.spinxdViewer?.muted)).toBe(false);
+
+  await page.getByTestId("viewer-restart").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await page.waitForFunction(() => {
+    const viewer = window.spinxdViewer;
+    return viewer?.state === "playing" && viewer.currentTime > 0 && viewer.currentTime < 2;
+  });
+  await page.getByTestId("viewer-play").click();
+  expect(errors).toEqual([]);
+});
+
+test("API drives playback, events and host-controlled time", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await waitForViewerReady(page, "?controls=0");
+  await expect(page.getByTestId("viewer-controls")).toHaveCount(0);
+
+  const canvas = page.getByTestId("viewer-canvas");
+  await canvas.click();
+
+  await page.evaluate(() => {
+    const viewer = window.spinxdViewer;
+    if (!viewer) throw new Error("viewer missing");
+    window.viewerTestEvents = [];
+    for (const type of [
+      "play",
+      "pause",
+      "ended",
+      "seek",
+      "timeupdate",
+      "ratechange",
+      "volumechange",
+      "difficultychange",
+    ]) {
+      viewer.on(type, (event) => {
+        window.viewerTestEvents?.push(`${(event as { type: string }).type}`);
+      });
+    }
+  });
+
+  await page.evaluate(async () => {
+    await window.spinxdViewer?.play();
+  });
+  expect((await stateOf(page)).state).toBe("playing");
+  await page.waitForFunction(() => (window.spinxdViewer?.currentTime ?? 0) > 0.15);
+
+  await page.evaluate(() => window.spinxdViewer?.seek(4));
+  await page.waitForFunction(() => {
+    const viewer = window.spinxdViewer;
+    return viewer?.state === "playing" && viewer.currentTime >= 4;
+  });
+  await page.evaluate(() => window.spinxdViewer?.pause());
+  const paused = await stateOf(page);
+  expect(paused.state).toBe("paused");
+  await page.waitForTimeout(120);
+  expect((await stateOf(page)).time).toBeCloseTo(paused.time, 2);
+
+  await page.evaluate(() => window.spinxdViewer?.setTime(7.5));
+  const hostTime = await stateOf(page);
+  expect(hostTime.state).toBe("paused");
+  expect(hostTime.time).toBeCloseTo(7.5, 2);
+  const first = await canvas.screenshot();
+
+  await page.evaluate(() => window.spinxdViewer?.setTime(2));
+  const second = await canvas.screenshot();
+  expect(second.equals(first)).toBe(false);
+  await page.evaluate(() => window.spinxdViewer?.setTime(7.5));
+  expect((await canvas.screenshot()).equals(first)).toBe(true);
+
+  await page.evaluate(() => {
+    const viewer = window.spinxdViewer;
+    viewer?.setPlaybackRate(1.25);
+    viewer?.setVolume(0.4);
+    viewer?.setMuted(true);
+  });
+  const changed = await stateOf(page);
+  expect(changed.rate).toBe(1.25);
+  expect(changed.volume).toBeCloseTo(0.4, 2);
+  expect(changed.muted).toBe(true);
+
+  await page.evaluate(() => window.spinxdViewer?.setTime(20.8));
+  await page.evaluate(async () => {
+    await window.spinxdViewer?.play();
+  });
+  await page.waitForFunction(() => window.spinxdViewer?.state === "ended", null, {
+    timeout: 5000,
+  });
+  const ended = await stateOf(page);
+  expect(ended.time).toBeCloseTo(ended.duration, 1);
+
+  const events = await page.evaluate(() => window.viewerTestEvents ?? []);
+  expect(events).toContain("play");
+  expect(events).toContain("pause");
+  expect(events).toContain("seek");
+  expect(events).toContain("timeupdate");
+  expect(events).toContain("ratechange");
+  expect(events).toContain("volumechange");
+  expect(events).toContain("ended");
+
+  await page.evaluate(() => window.spinxdViewer?.setTime(3));
+  expect((await stateOf(page)).state).toBe("paused");
+  expect(errors).toEqual([]);
+});
+
+test("difficulty switching keeps time and playback while hiding inactive slots", async ({
+  page,
+}) => {
+  await waitForViewerReady(page);
+  await page.evaluate(() => {
+    const viewer = window.spinxdViewer;
+    if (!viewer) throw new Error("viewer missing");
+    window.viewerTestEvents = [];
+    viewer.on("difficultychange", () => window.viewerTestEvents?.push("difficultychange"));
+  });
+
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await page.waitForFunction(() => (window.spinxdViewer?.currentTime ?? 0) > 0.2);
+
+  const before = await stateOf(page);
+  await page.evaluate(() => window.spinxdViewer?.setDifficulty("expert"));
+  const afterApi = await stateOf(page);
+  expect(afterApi.state).toBe("playing");
+  expect(afterApi.difficulty?.label).toBe("Expert");
+  expect(afterApi.time).toBeGreaterThanOrEqual(before.time - 0.01);
+  expect(afterApi.time).toBeLessThan(before.time + 0.8);
+  await expect(page.getByTestId("viewer-difficulty")).toHaveValue("3");
+
+  const selected = await page.evaluate(() => {
+    const control = document
+      .querySelector(".spinxd-viewer")
+      ?.shadowRoot?.querySelector<HTMLSelectElement>('[data-testid="viewer-difficulty"]');
+    if (!control) throw new Error("difficulty select missing");
+    const before = window.spinxdViewer?.currentTime ?? 0;
+    control.value = "5";
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+    return {
+      before,
+      after: window.spinxdViewer?.currentTime ?? 0,
+      state: window.spinxdViewer?.state,
+      difficulty: window.spinxdViewer?.difficulty,
+    };
+  });
+  expect(selected.state).toBe("playing");
+  expect(selected.difficulty?.label).toBe("RemiXD");
+  expect(selected.before).toBeGreaterThanOrEqual(afterApi.time - 0.01);
+  expect(selected.after).toBeLessThan(selected.before + 0.5);
+  await expect(page.getByTestId("viewer-difficulty")).toHaveValue("5");
+
+  const inactiveError = await page.evaluate(() => {
+    try {
+      window.spinxdViewer?.setDifficulty(0);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
+  expect(inactiveError).toContain("not active");
+  expect(await page.evaluate(() => window.spinxdViewer?.getDifficulties().length)).toBe(4);
+  expect(await page.evaluate(() => window.viewerTestEvents ?? [])).toContain("difficultychange");
+
+  await page.getByTestId("viewer-play").click();
+  expect((await stateOf(page)).state).toBe("paused");
+});
+
+test("keyboard shortcuts toggle playback and seek", async ({ page }) => {
+  await waitForViewerReady(page);
+  await page.getByTestId("viewer-canvas").focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await page.waitForFunction(() => (window.spinxdViewer?.currentTime ?? 0) > 0.1);
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("viewer-play")).toHaveText("Play");
+
+  const start = await stateOf(page);
+  expect(start.state).toBe("paused");
+  await page.keyboard.press("ArrowRight");
+  expect((await stateOf(page)).time).toBeCloseTo(Math.min(start.duration, start.time + 5), 2);
+  await page.keyboard.press("ArrowLeft");
+  expect((await stateOf(page)).time).toBeCloseTo(start.time, 1);
+});
+
+test("invalid chart and audio inputs show clear error states", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  await page.goto("/viewer.html?error=chart");
+  await page.waitForFunction(() => typeof document.body.dataset.error === "string");
+  await expect(page.getByTestId("viewer-error")).toBeVisible();
+  await expect(page.getByTestId("viewer-error")).toContainText("Invalid chart data");
+  await expect(page.getByTestId("viewer-controls")).toHaveCount(0);
+  expect(await page.evaluate(() => window.spinxdViewerError)).toContain("Invalid chart data");
+  expect(pageErrors).toEqual([]);
+
+  await page.goto("/viewer.html?error=audio");
+  await page.waitForFunction(() => typeof document.body.dataset.error === "string");
+  await expect(page.getByTestId("viewer-error")).toBeVisible();
+  await expect(page.getByTestId("viewer-error")).toContainText("Could not decode audio data");
+});
+
+test("destroy removes the viewer and cleanly rejects further calls", async ({ page }) => {
+  await waitForViewerReady(page, "?controls=0");
+  await expect(page.getByTestId("viewer-canvas")).toBeVisible();
+  await page.evaluate(() => window.spinxdViewer?.destroy());
+  await expect(page.getByTestId("viewer-canvas")).toHaveCount(0);
+  await expect(page.getByTestId("viewer-controls")).toHaveCount(0);
+  const error = await page.evaluate(() => {
+    try {
+      window.spinxdViewer?.setTime(1);
+      return null;
+    } catch (caught) {
+      return caught instanceof Error ? caught.message : String(caught);
+    }
+  });
+  expect(error).toContain("destroyed");
+});
+
+test("controls stay touch-friendly on a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await waitForViewerReady(page);
+  await expect(page.getByTestId("viewer-controls")).toBeVisible();
+  const playBox = await page.getByTestId("viewer-play").boundingBox();
+  expect(playBox?.height ?? 0).toBeGreaterThanOrEqual(36);
+  expect(playBox?.width ?? 0).toBeGreaterThanOrEqual(36);
+  const controlsBox = await page.getByTestId("viewer-controls").boundingBox();
+  expect(controlsBox?.width ?? 0).toBeLessThanOrEqual(390);
+});

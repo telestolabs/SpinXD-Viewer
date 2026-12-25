@@ -1,0 +1,150 @@
+import { beatToTime, validateTimeline, type Timeline } from "spinxd-chart";
+import { createViewer, type Viewer, type ViewerOptions } from "spinxd-viewer";
+
+import sixDifficultiesData from "../../../packages/chart/test/fixtures/timeline/six-difficulties-remixd.timeline.json";
+import allNotesData from "../../../packages/chart/test/fixtures/timeline/format0-all-notes.timeline.json";
+
+declare global {
+  interface Window {
+    spinxdViewer?: Viewer;
+    spinxdViewerReady?: boolean;
+    spinxdViewerError?: string;
+  }
+}
+
+const requireTimeline = (value: unknown): Timeline => {
+  const result = validateTimeline(value);
+  if (!result.ok) {
+    throw new Error(
+      `Fixture Timeline is invalid: ${result.issues
+        .slice(0, 3)
+        .map((issue) => `${issue.path}: ${issue.message}`)
+        .join("; ")}`,
+    );
+  }
+  return result.timeline;
+};
+
+const FIXTURES: Record<string, Timeline> = {
+  remixd: requireTimeline(sixDifficultiesData),
+  "all-notes": requireTimeline(allNotesData),
+};
+
+const computeDuration = (timeline: Timeline): number => {
+  let latest = 0;
+  for (const difficulty of timeline.difficulties) {
+    if (!difficulty.active) continue;
+    for (const note of difficulty.notes) {
+      const noteEnd =
+        note.time + ("duration" in note && typeof note.duration === "number" ? note.duration : 0);
+      if (noteEnd > latest) latest = noteEnd;
+    }
+  }
+  for (const cue of timeline.timing.cuePoints) {
+    if (cue.time > latest) latest = cue.time;
+  }
+  return Math.max(1, Math.ceil(latest + 1));
+};
+
+const writeAscii = (view: DataView, offset: number, text: string): void => {
+  for (let index = 0; index < text.length; index += 1) {
+    view.setUint8(offset + index, text.charCodeAt(index));
+  }
+};
+
+const createClickTrackWav = (timeline: Timeline, duration: number): ArrayBuffer => {
+  const sampleRate = 22050;
+  const frames = Math.ceil(duration * sampleRate);
+  const dataSize = frames * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  writeAscii(view, 0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeAscii(view, 8, "WAVE");
+  writeAscii(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(view, 36, "data");
+  view.setUint32(40, dataSize, true);
+
+  const clickFrames = Math.floor(sampleRate * 0.055);
+  for (let beat = 0; beat < 512; beat += 1) {
+    const time = beatToTime(timeline, beat);
+    if (time > duration) break;
+    if (time < 0) continue;
+    const accent = beat % 4 === 0;
+    const frequency = accent ? 1320 : 880;
+    const amplitude = accent ? 0.55 : 0.35;
+    const start = Math.floor(time * sampleRate);
+    for (let offset = 0; offset < clickFrames; offset += 1) {
+      const index = start + offset;
+      if (index >= frames) break;
+      const envelope = Math.exp(-offset / (sampleRate * 0.018));
+      const sample =
+        Math.sin((2 * Math.PI * frequency * offset) / sampleRate) * envelope * amplitude;
+      const existing = view.getInt16(44 + index * 2, true) / 32768;
+      const mixed = Math.max(-1, Math.min(1, existing + sample));
+      view.setInt16(44 + index * 2, Math.round(mixed * 32767), true);
+    }
+  }
+  return buffer;
+};
+
+const params = new URLSearchParams(window.location.search);
+const fixtureId = params.get("fixture") ?? "remixd";
+const timeline = FIXTURES[fixtureId] ?? FIXTURES.remixd!;
+const duration = computeDuration(timeline);
+const wav = createClickTrackWav(timeline, duration);
+const errorMode = params.get("error");
+const controls = params.get("controls") !== "0";
+
+const mount = document.querySelector<HTMLElement>("#viewer-mount");
+const pageStatus = document.querySelector<HTMLElement>("#viewer-page-status");
+if (!mount || !pageStatus) {
+  throw new Error("Viewer page markup is missing required elements");
+}
+
+const options: ViewerOptions = {
+  chart: errorMode === "chart" ? "{not valid json" : timeline,
+  audio:
+    errorMode === "audio"
+      ? new Blob([new Uint8Array([1, 2, 3, 4])], { type: "application/octet-stream" })
+      : new Blob([wav], { type: "audio/wav" }),
+  controls,
+};
+const difficultyParam = params.get("difficulty");
+if (difficultyParam !== null) {
+  options.difficulty = /^\d+$/.test(difficultyParam) ? Number(difficultyParam) : difficultyParam;
+}
+
+try {
+  const viewer = createViewer(mount, options);
+  window.spinxdViewer = viewer;
+  viewer.on("ready", (event) => {
+    window.spinxdViewerReady = true;
+    document.body.dataset.ready = "true";
+    pageStatus.textContent = `Ready · ${event.timeline.metadata.title} · ${event.difficulty.label}`;
+  });
+  viewer.on("error", (event) => {
+    window.spinxdViewerError = event.error.message;
+    document.body.dataset.error = event.error.message;
+    pageStatus.textContent = `Error: ${event.error.message}`;
+  });
+  viewer.ready.catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    window.spinxdViewerError = message;
+    document.body.dataset.error = message;
+    pageStatus.textContent = `Error: ${message}`;
+  });
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  window.spinxdViewerError = message;
+  document.body.dataset.error = message;
+  pageStatus.textContent = `Error: ${message}`;
+  throw error;
+}
