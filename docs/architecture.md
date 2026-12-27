@@ -206,7 +206,7 @@ viewer.destroy();
 - Keyboard shortcuts: Space toggles play/pause; Left/Right arrows seek by 5 seconds when focus is not inside a control.
 - Touch-friendly targets (at least 40px), responsive wrapping on narrow viewports, focus-visible outlines and `role="status"`/`role="alert"` loading and error states.
 
-### Custom element (chunk 12, planned)
+### Custom element
 
 ```html
 <script type="module" src="/path/to/element.js"></script>
@@ -218,10 +218,12 @@ viewer.destroy();
 ></spinxd-viewer>
 ```
 
-- Importing the element entry registers the tag. A programmatic registration helper can allow a different tag name if needed.
-- URL attributes cover the simple case. For `File`, `Blob`, `ArrayBuffer` or Timeline input, hosts set properties on the element.
-- The element forwards to the same controller as the JavaScript API. It has no renderer or timing code of its own.
-- Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, and a difficulty selector listing every active difficulty in the chart when there is more than one.
+- Importing the `spinxd-viewer/element` entry registers `<spinxd-viewer>`. `registerViewerElement(tagName?)` returns the registered constructor and derives a separate class for alternate tag names, since the browser only allows one registration per constructor.
+- Observed attributes are `chart-src`, `audio-src` and `difficulty`. URL attributes cover URL or inline chart inputs; a numeric difficulty attribute is treated as a slot number and other values as labels. Set the `chart` and `audio` properties for `File`, `Blob`, bytes, URL or Timeline input, and the `difficulty` property for a slot number or label string.
+- Changing `chart` or `audio` tears down the current controller and mounts a fresh one through `createViewer`; changing `difficulty` before ready remounts with the new option and after ready calls `setDifficulty`. Removing the element from the DOM destroys its controller. The element has no renderer or timing code of its own.
+- Each viewer event is re-dispatched on the element as a non-bubbling `CustomEvent` with the viewer event payload as `detail`: `ready`, `timeupdate`, `play`, `pause`, `ended`, `seek`, `ratechange`, `volumechange`, `difficultychange` and `error`.
+- The element host defaults to `display: block`, full width/height and a `240px` minimum height through its shadow stylesheet; hosts can size it with normal CSS. Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, and a difficulty selector listing every active difficulty in the chart when there is more than one.
+- `examples/plain.html` is the zero-build embed example. It maps `spinxd-chart` and `three` with an import map to the built workspace files and loads the original demo assets; run `npm run build` and serve the repository root.
 
 ### Iframe page
 

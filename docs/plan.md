@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 11 is done (local-first static site; public deployment deferred until a self-hosted target is ready). Chunk 12 is next.
+Chunk 12 is done (custom element registration and plain HTML example). Chunk 13 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Chunk 11 is done (local-first static site; public deployment deferred until a se
 | 9 | Default-look and readability pass | Done (2026-12-25) |
 | 10 | Public API and built-in controls | Done (2026-12-25) |
 | 11 | Standalone site and demo | Done (2026-12-25, local-first) |
-| 12 | Custom element | Planned |
+| 12 | Custom element | Done (2026-12-27) |
 | 13 | Hardening and cross-browser pass | Planned |
 | 14 | Packaging and 0.1.0 release | Planned |
 
