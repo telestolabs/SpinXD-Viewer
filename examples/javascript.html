@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SpinXD Viewer - JavaScript API example</title>
+    <meta
+      name="description"
+      content="Zero-build JavaScript API example for SpinXD Viewer using the browser bundle"
+    />
+    <style>
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+        background: #070b1a;
+        color: #e5ecff;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        display: grid;
+        gap: 16px;
+        width: min(960px, 100%);
+        margin: 0 auto;
+        padding: 24px 16px;
+        box-sizing: border-box;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.15rem;
+      }
+      p {
+        margin: 0;
+        color: #93a7d8;
+        font-size: 0.9rem;
+      }
+      #preview {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        min-height: 320px;
+        border: 1px solid #1c2952;
+        border-radius: 14px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>SpinXD Viewer JavaScript API</h1>
+      <p>Zero-build embed example using <code>createViewer</code> from the built browser bundle.</p>
+      <div id="preview"></div>
+    </main>
+    <script type="module">
+      import { createViewer } from "../node_modules/@telestolabs/spinxd-viewer/dist/browser/spinxd-viewer.js";
+
+      const viewer = createViewer(document.querySelector("#preview"), {
+        chart: "../apps/site/public/demo/nebula-runner.srtb",
+        audio: "../apps/site/public/demo/nebula-runner.wav",
+        difficulty: "expert",
+      });
+      viewer.ready.catch(() => undefined);
+    </script>
+  </body>
+</html>

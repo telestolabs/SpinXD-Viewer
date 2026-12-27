@@ -46,20 +46,18 @@
         min-height: 320px;
       }
     </style>
-    <script type="importmap">
-      {
-        "imports": {
-          "@telestolabs/spinxd-chart": "../packages/chart/dist/index.js",
-          "three": "../node_modules/three/build/three.module.js"
-        }
-      }
-    </script>
-    <script type="module" src="../packages/viewer/dist/element.js"></script>
+    <script
+      type="module"
+      src="../node_modules/@telestolabs/spinxd-viewer/dist/browser/spinxd-viewer.js"
+    ></script>
   </head>
   <body>
     <main>
       <h1>SpinXD Viewer custom element</h1>
-      <p>Zero-build embed example. Run <code>npm run build</code> and serve the repository root.</p>
+      <p>
+        Zero-build embed example using the built browser bundle. Run
+        <code>npm install</code>, <code>npm run build</code> and serve the repository root.
+      </p>
       <spinxd-viewer
         chart-src="../apps/site/public/demo/nebula-runner.srtb"
         audio-src="../apps/site/public/demo/nebula-runner.wav"
