@@ -8,6 +8,7 @@ SpinXD Viewer is an open-source, embeddable 3D previewer for Spin Rhythm XD char
 - docs/decisions.md - agreed decisions and open questions
 - docs/architecture.md - package boundaries, Timeline contract, playback and API shape
 - docs/scope.md - MVP boundary, acceptance criteria and non-goals
+- docs/release.md - versioning, release notes, artifacts and npm publishing rules
 
 ## Rules
 
@@ -23,3 +24,4 @@ SpinXD Viewer is an open-source, embeddable 3D previewer for Spin Rhythm XD char
 - Code comments: lowercase, no punctuation, max 10 words, only where needed.
 - Never commit or push unless the user asks.
 - Before finishing a chunk: run build, typecheck, lint, format check, unit tests and relevant browser tests; update docs/plan.md status and other docs when contracts or decisions change.
+- Before tagging or publishing a release: follow docs/release.md, including the tag/version agreement, release notes format, draft review and npm publish order.
