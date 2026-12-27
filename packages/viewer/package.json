@@ -1,6 +1,6 @@
 {
   "name": "@telestolabs/spinxd-viewer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Embeddable 3D previewer for Spin Rhythm XD charts",
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -54,7 +54,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@telestolabs/spinxd-chart": "0.1.0",
+    "@telestolabs/spinxd-chart": "0.1.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
