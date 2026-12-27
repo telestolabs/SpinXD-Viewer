@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the planned structure of SpinXD Viewer. It is split into a small format layer, a viewer package and a site. Names and API signatures are still open; see [decisions.md](decisions.md) and [plan.md](plan.md).
+This document describes the structure of SpinXD Viewer. It is split into a small format layer, a viewer package and a site. Settled names and API signatures are recorded in [decisions.md](decisions.md) and [plan.md](plan.md).
 
 ## Goals
 
@@ -16,9 +16,9 @@ The repository is an npm workspace with two publishable packages and one site ap
 
 | Part | Working name | Responsibility | Published |
 | --- | --- | --- | --- |
-| Chart package | `chart` | SRTB read, write and structural validation; normalised Timeline model and versioning. Runs in browsers and Node with no DOM or rendering dependencies. | Yes, optional for consumers |
-| Viewer package | `spinxd-viewer` | Playback transport, Three.js renderer, built-in controls, JavaScript API and the `<spinxd-viewer>` custom element. Depends on the chart package. | Yes, primary package |
-| Site app | `site` | Standalone local-first viewer, demo and later the iframe embed route. Uses both packages. | No; static build for later self-hosting |
+| Chart package | `@telestolabs/spinxd-chart` | SRTB read, write and structural validation; normalised Timeline model and versioning. Runs in browsers and Node with no DOM or rendering dependencies. | Yes, optional for consumers |
+| Viewer package | `@telestolabs/spinxd-viewer` | Playback transport, Three.js renderer, built-in controls, JavaScript API and the `<spinxd-viewer>` custom element. Depends on the chart package. | Yes, primary package |
+| Site app | `spinxd-site` | Standalone local-first viewer, demo and later the iframe embed route. Uses both packages. | No; static build for later self-hosting |
 
 Planned repository layout:
 
@@ -40,16 +40,16 @@ Tooling choices:
 
 - **Node 24 LTS and npm** for development, scripts and CI. npm workspaces link local packages automatically when an ordinary semver range matches the workspace version. There is no `workspace:` protocol and no second lockfile.
 - **Strict TypeScript** with ESM-only output, standard `exports` maps and generated declarations. No CommonJS build for the MVP.
-- **`tsc`** emits ESM packages and declarations for `packages/*`. **Vite** builds the site, runs the development harness and produces the browser-ready CDN bundle at release. **Vitest** shares Vite's transform pipeline for fast unit tests in Node.
+- **`tsc`** emits ESM packages and declarations for `packages/*`. **Vite** builds the site, runs the development harness and produces the self-contained browser bundle at `packages/viewer/dist/browser/spinxd-viewer.js`. **Vitest** shares Vite's transform pipeline for fast unit tests in Node.
 - **Playwright** drives real Chromium, Firefox and WebKit for rendering, audio, controls, custom element and embedding checks.
 - **ESLint and Prettier** for static checks and formatting.
-- **GitHub Actions** runs install from the lockfile, typecheck, lint, unit tests, browser tests and build. Public deployment is deferred until a self-hosted static target is chosen; publishing jobs are added with the release chunk.
-- **Changesets** is introduced when packaging starts to version, changelog and publish the two packages together.
+- **GitHub Actions** runs install from the lockfile, build, typecheck, lint, formatting, unit tests, browser tests on Chromium, Firefox and WebKit, and packed package smoke tests. The tag-triggered release workflow verifies tag/package versions, repeats the checks, packs both npm tarballs, writes checksums and creates a draft GitHub release. Public deployment is deferred until a self-hosted static target is chosen.
+- **Release rules** live in [release.md](release.md): manual version bumps in release prep, semantic tags, hand-written release notes, draft review and manual or trusted-publishing npm steps. Changesets is not used.
 - **Three.js** is the viewer's main runtime dependency and stays behind the renderer boundary.
 
 Internal dependencies use ordinary version ranges. During development npm links the matching local package; when published, the same range tells consumers which chart package version works with that viewer version.
 
-Generator consumes the chart package before the viewer's 0.1.0 release. From chunk 4b, the chart package is handed over as a packed npm tarball or an early `0.x` npm release. Relative paths between checkouts are for local experiments only and are not used in CI.
+Generator consumes the chart package as a packed npm tarball or the published 0.1.0 package. Relative paths between checkouts are for local experiments only and are not used in CI.
 
 ## Package responsibilities
 
@@ -60,14 +60,15 @@ Generator consumes the chart package before the viewer's 0.1.0 release. From chu
 - Round trips preserve notes, pairing, timing markers, time signatures, cue points, metadata, difficulty slots, clip data and asset references. Preserving every legacy or unknown field from old charts is best effort, not a release gate.
 - Reports structural problems clearly, but does not reject charts for style or playability reasons.
 - Contains no Three.js, DOM, audio, rendering or Node built-in APIs. Inputs are plain strings, byte arrays or objects, which keeps it runtime-neutral.
-- Is consumable by Generator through a packed npm tarball or an early `0.x` npm release. Chunk 4b verifies that the packed tarball installs cleanly in a fresh project.
+- Is consumable by Generator through a packed npm tarball or the published 0.1.0 package. The packed chart tarball is checked in a fresh project.
 
 ### Viewer package
 
 - Depends on the chart package and re-exports the convenience helpers an embedder needs, so installing the viewer is enough.
 - Entry points:
-  - Root entry: JavaScript API, types and any helpers a host needs.
-  - Element entry: importing it registers `<spinxd-viewer>`. Registration is not a side effect of the root entry, so hosts that only want the API are unaffected.
+  - Root entry (`.`): ESM JavaScript API, types and helpers a host needs.
+  - Element entry (`./element`): importing it registers `<spinxd-viewer>`. Registration is not a side effect of the root entry, so hosts that only want the API are unaffected.
+  - Browser entry (`./browser`): self-contained ESM browser bundle exposing the API and registering the custom element for no-build or CDN use.
 - Built-in controls and the custom element use vanilla DOM, Shadow DOM and CSS custom properties. CSS variables are internal in the MVP, not a public theming contract.
 - Ships its own styles and rendering code. A host should not need a separate CSS file or Three.js installation.
 - Does not depend on a UI framework and has no knowledge of Generator or any particular host site.
@@ -161,7 +162,7 @@ The renderer must never branch on raw SRTB fields. If a chart cannot be represen
 ### JavaScript API
 
 ```ts
-import { createViewer } from "spinxd-viewer";
+import { createViewer } from "@telestolabs/spinxd-viewer";
 
 const viewer = createViewer(document.querySelector("#preview")!, {
   chart: srtbData,       // Timeline, raw SRTB text/bytes/object, File/Blob or URL
@@ -218,12 +219,19 @@ viewer.destroy();
 ></spinxd-viewer>
 ```
 
-- Importing the `spinxd-viewer/element` entry registers `<spinxd-viewer>`. `registerViewerElement(tagName?)` returns the registered constructor and derives a separate class for alternate tag names, since the browser only allows one registration per constructor.
+- Importing the `@telestolabs/spinxd-viewer/element` entry registers `<spinxd-viewer>`. `registerViewerElement(tagName?)` returns the registered constructor and derives a separate class for alternate tag names, since the browser only allows one registration per constructor.
 - Observed attributes are `chart-src`, `audio-src` and `difficulty`. URL attributes cover URL or inline chart inputs; a numeric difficulty attribute is treated as a slot number and other values as labels. Set the `chart` and `audio` properties for `File`, `Blob`, bytes, URL or Timeline input, and the `difficulty` property for a slot number or label string.
 - Changing `chart` or `audio` tears down the current controller and mounts a fresh one through `createViewer`; changing `difficulty` before ready remounts with the new option and after ready calls `setDifficulty`. Removing the element from the DOM destroys its controller. The element has no renderer or timing code of its own.
 - Each viewer event is re-dispatched on the element as a non-bubbling `CustomEvent` with the viewer event payload as `detail`: `ready`, `timeupdate`, `play`, `pause`, `ended`, `seek`, `ratechange`, `volumechange`, `difficultychange` and `error`.
 - The element host defaults to `display: block`, full width/height and a `240px` minimum height through its shadow stylesheet; hosts can size it with normal CSS. Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, and a difficulty selector listing every active difficulty in the chart when there is more than one.
-- `examples/plain.html` is the zero-build embed example. It maps `spinxd-chart` and `three` with an import map to the built workspace files and loads the original demo assets; run `npm run build` and serve the repository root.
+- `examples/plain.html` and `examples/javascript.html` are zero-build embed examples using the built browser bundle and the original demo assets; run `npm install`, `npm run build` and serve the repository root. Full usage guidance lives in [embedding.md](embedding.md).
+
+### Packaging and release
+
+- Public packages are `@telestolabs/spinxd-chart` and `@telestolabs/spinxd-viewer` at matching versions (0.1.0 for the first release), published under the free `@telestolabs` npm organisation with public access.
+- Each package keeps `dist/` plus declarations in its tarball; the viewer also ships the self-contained browser ESM bundle at `dist/browser/spinxd-viewer.js` with its source map.
+- `npm run test:pack` packs both packages and tests them in fresh plain HTML/JavaScript and Vite projects, including SSR-safe root and element imports, declarations, both browser examples and a Vite build.
+- Pushing a `v*` tag triggers `.github/workflows/release.yml`, which verifies the tag matches both package versions, runs the full checks, creates both npm tarballs plus `spinxd-viewer-<version>.js` and `SHA256SUMS`, and opens a draft GitHub release for review. Release titles, notes, artifact rules and npm publish order are in [release.md](release.md).
 
 ### Iframe page
 
@@ -265,5 +273,5 @@ viewer.destroy();
 - **Browser flows:** Playwright runs Chromium, Firefox and WebKit projects covering URL and file loading, seeking and scrubbing, difficulty switching mid-playback, speed, volume, keyboard controls, custom element registration and properties, hidden/offscreen pause, destroy and reload cleanup, malformed input and WebGL-unavailable errors, dense fixture scrubbing and narrow mobile resizing. Firefox runs headed under Xvfb on Linux so WebGL is available; Web Audio playback checks are capability-gated when a browser has no audio output device (Firefox in headless container runs skips them while rendering, loading and layout checks still run).
 - **Scene harness:** unit tests cover pure layout, curved highway maths, lane placement, note lane/colour mapping, note approach positions, flow-row beat mapping and viewport/DPR maths; Playwright tests cover fixture loading, scrub readout, deterministic canvas screenshots when returning to the same time, no frame-time accumulation, resize/backing-size updates and Play/Pause audio playback driven by the generated click track.
 - **Standalone site:** Playwright tests cover the original demo loading and playback, metadata and difficulty pills, local file picker loading with network blocked after page load, drag-and-drop, URL form/query loading, clear errors and mobile layout. Demo provenance lives in `apps/site/public/demo/README.md`.
-- **Packaging:** install packed tarballs into fresh plain and Vite projects before release rather than relying only on workspace links.
+- **Packaging:** `npm run test:pack` installs packed chart and viewer tarballs into fresh plain and Vite projects, checks declarations and SSR-safe imports, loads both browser examples with Playwright and runs a Vite build; CI runs it alongside the browser suite.
 - **Visual readability:** compare captured frames against reference captures of the default game look and adjust geometry, spacing and timing. Reference captures are not committed to the repository.

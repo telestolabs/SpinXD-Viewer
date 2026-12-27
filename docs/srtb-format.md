@@ -391,7 +391,7 @@ the chart package rather than the renderer.
 
 ## 10. Reader and writer boundaries
 
-- **Reader (chunk 4):** `readSrtb(input)` in `spinxd-chart` accepts UTF-8 JSON text,
+- **Reader (chunk 4):** `readSrtb(input)` in `@telestolabs/spinxd-chart` accepts UTF-8 JSON text,
   bytes (`ArrayBuffer` or typed array views) or an already-parsed wrapper object and
   returns a validated Timeline. It accepts formats 0, absent and 2, normalises note
   times with the audio offset, maps default note types to semantic kinds and applies
@@ -409,7 +409,7 @@ the chart package rather than the renderer.
     malformed or unknown note rows without crashing. It returns no separate warnings
     list. The output is always checked with `validateTimeline`.
   - The reader never executes chart data as code or injects it into HTML.
-- **Writer (chunk 4b):** `writeSrtb(timeline)` in `spinxd-chart` validates the Timeline
+- **Writer (chunk 4b):** `writeSrtb(timeline)` in `@telestolabs/spinxd-chart` validates the Timeline
   (throwing `TimelineValidationError` with issues if invalid) and returns a single-line
   UTF-8 JSON `.srtb` string with no BOM or trailing newline. Output uses the modern
   three-key wrapper, `clipInfoCount: 1`, modern TrackInfo/TrackData/ClipInfo keys and

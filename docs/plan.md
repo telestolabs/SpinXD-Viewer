@@ -9,12 +9,12 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 - **Viewer:** Three.js behind an internal renderer boundary, Web Audio API for playback, and vanilla DOM with Shadow DOM for the built-in controls and custom element.
 - **Chart package:** pure TypeScript with zero runtime dependencies and no DOM, Node built-in or rendering APIs. It reads SRTB format 0, legacy absent-format and format 2 files, and writes modern format 2 (`binaryNotes`).
 - **Site:** static Vite and TypeScript app with no backend and no UI framework. Hosting is decided in the site chunk.
-- **Release:** ESM npm packages plus a browser-ready CDN bundle, with Changesets introduced when packaging starts.
+- **Release:** ESM npm packages plus a self-contained browser-ready ESM bundle, with tag-triggered draft releases following docs/release.md.
 - **Runtime targets:** current evergreen browsers for the viewer, Node 24 LTS and npm for tooling, and a runtime-neutral chart package. Wider package-manager and runtime smoke tests are added on demand.
 
 ## Status
 
-Chunk 13 is done (hardening and cross-browser pass). Chunk 14 is next.
+Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Chunk 13 is done (hardening and cross-browser pass). Chunk 14 is next.
 | 11 | Standalone site and demo | Done (2026-12-25, local-first) |
 | 12 | Custom element | Done (2026-12-27) |
 | 13 | Hardening and cross-browser pass | Done (2026-12-27) |
-| 14 | Packaging and 0.1.0 release | Planned |
+| 14 | Packaging and 0.1.0 release | Done (2026-12-27) |
 
 ## Chunks
 
@@ -150,8 +150,8 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 
 #### 14. Packaging and 0.1.0 release
 
-- **Outcome:** final package exports and types, npm package builds, a browser-ready ESM bundle for CDN use, tarball smoke tests in fresh plain and Vite projects, Changesets, API and embedding docs, and a release checklist.
-- **Done when:** both packages install from tarballs into fresh projects, the plain HTML and JavaScript examples work from the built artifacts, and the 0.1.0 release is ready to tag and publish.
+- **Outcome:** final package exports and types, scoped npm package builds, a browser-ready ESM bundle for CDN use, tarball smoke tests in fresh plain and Vite projects, API and embedding docs, a release checklist and a tag-triggered draft release workflow.
+- **Done when:** both packages install from tarballs into fresh projects, the plain HTML and JavaScript examples work from the built artifacts, and the 0.1.0 release is ready to tag and publish. Met 2026-12-27: `npm run test:pack` installs both tarballs in fresh plain and Vite projects and loads both browser examples; the tag-triggered draft release workflow is in place. Tagging and npm publishing are the manual release steps in `docs/release.md`.
 - **Depends on:** chunk 13.
 - **Size:** S/M.
 
@@ -160,7 +160,7 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 - **Chart core proven:** chunks 2 to 4b are done. `docs/timeline.md` and `docs/srtb-format.md` are written, real charts convert to a Timeline, all difficulty slots are preserved, format 2 files write and round-trip without semantic loss, the writer's output reads back, timing tests pass, and the packed chart package installs in a fresh project. Generator can consume the package from here.
 - **Playable engine:** chunks 5 to 9 are done. The development harness plays and scrubs real charts in sync with audio across every default note type.
 - **Embeddable MVP:** chunks 10 to 12 are done. The standalone site, JavaScript API and plain HTML custom element all work from the same engine, including mid-playback difficulty switching and seeking.
-- **Release:** chunks 13 and 14 are done. All MVP acceptance criteria pass and the packages install cleanly from tarballs.
+- **Release:** chunks 13 and 14 are done. All MVP acceptance criteria pass, the packages install cleanly from tarballs, and the 0.1.0 release is ready to tag and publish.
 
 ## Definition of done for every chunk
 

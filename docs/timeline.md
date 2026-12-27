@@ -39,7 +39,7 @@ Versioning policy:
 
 - Additive optional fields may be introduced within version 1.
 - A breaking change to field meanings or required structure bumps `version` to 2.
-- `TIMELINE_SCHEMA_VERSION` from `spinxd-chart` is `1`.
+- `TIMELINE_SCHEMA_VERSION` from `@telestolabs/spinxd-chart` is `1`.
 - Unknown keys on known objects are rejected by validators, except inside `extensions`.
 - All numbers must be finite; JSON values in `extensions` must not contain cycles,
   `undefined`, `NaN` or `Infinity`.
