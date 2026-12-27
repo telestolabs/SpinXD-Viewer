@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@telestolabs/spinxd-chart": "0.1.1",
-    "@telestolabs/spinxd-viewer": "0.1.1"
+    "@telestolabs/spinxd-chart": "0.1.2",
+    "@telestolabs/spinxd-viewer": "0.1.2"
   }
 }
