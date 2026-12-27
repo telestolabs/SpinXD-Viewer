@@ -233,4 +233,11 @@ test("site remains usable on a narrow mobile viewport", async ({ page }) => {
     innerWidth: window.innerWidth,
   }));
   expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth + 1);
+
+  const canvasBox = await page.getByTestId("viewer-canvas").boundingBox();
+  const controlsBox = await page.getByTestId("viewer-controls").boundingBox();
+  expect(canvasBox?.height ?? 0).toBeGreaterThan(100);
+  expect(controlsBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (canvasBox?.y ?? 0) + (canvasBox?.height ?? 0) - 1,
+  );
 });

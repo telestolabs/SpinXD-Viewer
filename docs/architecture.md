@@ -167,7 +167,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
   chart: srtbData,       // Timeline, raw SRTB text/bytes/object, File/Blob or URL
   audio: audioData,      // File/Blob, ArrayBuffer/bytes or URL
   difficulty: "expert",  // optional active slot number or label; defaults to first active
-  controls: true,        // built-in controls overlay; false hides it
+  controls: true,        // built-in controls footer; false hides it
   playbackRate: 1,
   volume: 1,
   muted: false,
@@ -196,12 +196,12 @@ viewer.destroy();
 - Methods called before `ready` resolve throw `Viewer is not ready yet`; methods called after `destroy` throw a destroyed error. Destroying stops animation frames and audio, releases GPU/audio resources, clears listeners and removes the viewer root.
 - Events are `ready`, `timeupdate`, `play`, `pause`, `ended`, `seek`, `ratechange`, `volumechange`, `difficultychange` and `error`. `on` returns an unsubscribe function; `off` removes a listener.
 - `difficulty` selection accepts an active slot number or a case-insensitive label. Inactive slots are never listed or accepted. Switching keeps the current time and play/pause state, swaps the scene difficulty without reloading and emits `difficultychange`.
-- `controls: false` hides the overlay for hosts using their own UI. Host-driven time uses `setTime`, which pauses active playback, seeks and renders without starting internal playback.
+- `controls: false` hides the controls footer for hosts using their own UI, leaving the scene stage full height. Host-driven time uses `setTime`, which pauses active playback, seeks and renders without starting internal playback.
 - Importing the package is safe on a server: DOM, WebGL and Web Audio are only touched inside `createViewer`.
 
 ### Built-in controls
 
-- Mounted in the viewer's Shadow DOM, enabled by default and hidden with `controls: false`.
+- Mounted in the viewer's Shadow DOM underneath the scene stage, enabled by default and hidden with `controls: false`, so the hit line and wheel are never covered by the footer.
 - Controls cover Play/Pause (Replay after ending), Restart, timeline scrubber with current and total time, playback speed, volume, mute and a difficulty selector shown only when more than one active difficulty exists.
 - Keyboard shortcuts: Space toggles play/pause; Left/Right arrows seek by 5 seconds when focus is not inside a control.
 - Touch-friendly targets (at least 40px), responsive wrapping on narrow viewports, focus-visible outlines and `role="status"`/`role="alert"` loading and error states.

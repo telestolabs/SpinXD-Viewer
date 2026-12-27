@@ -41,21 +41,13 @@ export const formatViewerTime = (seconds: number): string => {
 
 const controlsStyles = (): string => `
 .spinxd-controls {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 12px;
-  border: 1px solid rgba(63, 93, 168, 0.6);
-  border-radius: 12px;
-  background: rgba(8, 14, 32, 0.86);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(8px);
+  padding: 10px 14px;
+  border-top: 1px solid rgba(63, 93, 168, 0.6);
+  background: #080e20;
   color: #c9d6ff;
   font-size: 0.82rem;
 }
@@ -127,10 +119,7 @@ const controlsStyles = (): string => `
 }
 @media (max-width: 680px) {
   .spinxd-controls {
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-    padding: 8px;
+    padding: 8px 10px;
     gap: 6px 8px;
   }
   .spinxd-time {

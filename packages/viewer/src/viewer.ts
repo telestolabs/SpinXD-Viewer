@@ -29,13 +29,21 @@ const VIEWER_BASE_STYLES = `
   min-height: 240px;
 }
 .spinxd-root {
-  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   width: 100%;
   height: 100%;
   overflow: hidden;
   background: #050813;
   color: #e5ecff;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.spinxd-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #050813;
 }
 .spinxd-canvas {
   display: block;
@@ -46,6 +54,12 @@ const VIEWER_BASE_STYLES = `
 .spinxd-canvas:focus-visible {
   outline: 2px solid #79f7d2;
   outline-offset: -2px;
+}
+.spinxd-controls-slot {
+  min-width: 0;
+}
+.spinxd-controls-slot[hidden] {
+  display: none;
 }
 .spinxd-status,
 .spinxd-error {
@@ -178,9 +192,11 @@ const createElements = (container: HTMLElement): ViewerElements => {
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = `<style>${VIEWER_BASE_STYLES}</style>
 <div class="spinxd-root" data-testid="viewer-root">
-  <canvas class="spinxd-canvas" data-testid="viewer-canvas" aria-label="3D chart preview"></canvas>
-  <div class="spinxd-status" data-testid="viewer-status" role="status">Loading chart and audio...</div>
-  <div class="spinxd-error" data-testid="viewer-error" role="alert" hidden></div>
+  <div class="spinxd-stage" data-testid="viewer-stage">
+    <canvas class="spinxd-canvas" data-testid="viewer-canvas" aria-label="3D chart preview"></canvas>
+    <div class="spinxd-status" data-testid="viewer-status" role="status">Loading chart and audio...</div>
+    <div class="spinxd-error" data-testid="viewer-error" role="alert" hidden></div>
+  </div>
   <div class="spinxd-controls-slot"></div>
 </div>`;
   const canvas = shadow.querySelector<HTMLCanvasElement>(".spinxd-canvas");

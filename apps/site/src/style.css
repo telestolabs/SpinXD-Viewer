@@ -362,7 +362,7 @@ input:focus-visible {
 
 .viewer-mount {
   position: relative;
-  height: clamp(380px, 58vh, 640px);
+  height: clamp(440px, 62vh, 700px);
   background: #050813;
 }
 
@@ -592,7 +592,7 @@ input:focus-visible {
   }
 
   .viewer-mount {
-    height: clamp(340px, 52vh, 520px);
+    height: clamp(420px, 58vh, 560px);
   }
 }
 
@@ -619,7 +619,7 @@ input:focus-visible {
   }
 
   .viewer-mount {
-    height: 420px;
+    height: 480px;
   }
 
   .open-panel {

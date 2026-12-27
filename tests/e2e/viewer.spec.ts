@@ -97,6 +97,29 @@ test("viewer API page loads active difficulties and built-in controls", async ({
   expect(errors).toEqual([]);
 });
 
+test("built-in controls sit below the scene without covering the canvas", async ({ page }) => {
+  await waitForViewerReady(page);
+  const canvasBox = await page.getByTestId("viewer-canvas").boundingBox();
+  const controlsBox = await page.getByTestId("viewer-controls").boundingBox();
+  const rootBox = await page.getByTestId("viewer-root").boundingBox();
+  expect(canvasBox?.height ?? 0).toBeGreaterThan(150);
+  expect(controlsBox?.height ?? 0).toBeGreaterThan(40);
+  expect(controlsBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (canvasBox?.y ?? 0) + (canvasBox?.height ?? 0) - 1,
+  );
+  expect((controlsBox?.y ?? 0) + (controlsBox?.height ?? 0)).toBeLessThanOrEqual(
+    (rootBox?.y ?? 0) + (rootBox?.height ?? 0) + 1,
+  );
+});
+
+test("hiding controls leaves the full viewer height for the canvas", async ({ page }) => {
+  await waitForViewerReady(page, "?controls=0");
+  const canvasBox = await page.getByTestId("viewer-canvas").boundingBox();
+  const mountBox = await page.getByTestId("viewer-mount").boundingBox();
+  expect(canvasBox?.height ?? 0).toBeGreaterThan(300);
+  expect(Math.abs((mountBox?.height ?? 0) - (canvasBox?.height ?? 0))).toBeLessThan(4);
+});
+
 test("built-in controls drive playback, seek, speed, volume and mute", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -358,4 +381,9 @@ test("controls stay touch-friendly on a narrow viewport", async ({ page }) => {
   expect(playBox?.width ?? 0).toBeGreaterThanOrEqual(36);
   const controlsBox = await page.getByTestId("viewer-controls").boundingBox();
   expect(controlsBox?.width ?? 0).toBeLessThanOrEqual(390);
+  const canvasBox = await page.getByTestId("viewer-canvas").boundingBox();
+  expect(canvasBox?.height ?? 0).toBeGreaterThan(100);
+  expect(controlsBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (canvasBox?.y ?? 0) + (canvasBox?.height ?? 0) - 1,
+  );
 });
