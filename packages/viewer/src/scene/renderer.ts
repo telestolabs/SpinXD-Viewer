@@ -449,14 +449,18 @@ const createTapGeometry = (): BufferGeometry => {
   return geometry;
 };
 
+const MATCH_NOTE_DIAMETER_LANES = 0.85;
+const MATCH_NOTE_RADIUS =
+  (SCENE_LAYOUT.highwayWidth / SCENE_LAYOUT.highwayLaneCount) * (MATCH_NOTE_DIAMETER_LANES / 2);
+
 const createMatchGeometry = (): BufferGeometry => {
   const profile = [
     new Vector2(0, 0),
-    new Vector2(0.22, 0),
-    new Vector2(0.27, 0.045),
-    new Vector2(0.27, 0.135),
-    new Vector2(0.225, 0.18),
-    new Vector2(0.14, 0.18),
+    new Vector2(MATCH_NOTE_RADIUS * 0.815, 0),
+    new Vector2(MATCH_NOTE_RADIUS, 0.045),
+    new Vector2(MATCH_NOTE_RADIUS, 0.135),
+    new Vector2(MATCH_NOTE_RADIUS * 0.833, 0.18),
+    new Vector2(MATCH_NOTE_RADIUS * 0.519, 0.18),
     new Vector2(0, 0.18),
   ];
   const geometry = new LatheGeometry(profile, 36);
