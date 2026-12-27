@@ -252,15 +252,17 @@ viewer.destroy();
 ## Errors and robustness
 
 - Untrusted chart and audio data are handled as data only. No chart field is evaluated as code or injected as HTML.
-- Malformed charts fail with a clear error event or rejected load instead of leaving a blank canvas.
+- Malformed charts fail with a clear error event or rejected load instead of leaving a blank canvas. Empty chart input reports that the chart data is empty, and unavailable WebGL reports that a WebGL-capable browser is required.
 - Unknown note types or fields should not crash the player; the parser decides whether to skip, preserve or report them.
 - Charts are validated for structure only. The viewer does not warn about awkward patterns, density or charting standards.
+- Playback pauses when the document becomes hidden or the viewer leaves the viewport, without auto-resuming. Destroying, disconnecting the custom element or reloading a source cancels animation loops, closes Web Audio transports and contexts, disconnects observers and disposes renderer geometry, materials and WebGL contexts.
+- Dense charts stay deterministic across full-chart scrubbing, and narrow mobile viewports resize the canvas without breaking playback or overflowing controls.
 
 ## Testing
 
 - **Chart package:** unit tests for wrapper parsing, timing conversion, BPM and signature changes, note parsing, pairing, format 0 and format 2 reading, difficulty slot and active-flag preservation, writing format 2, and round trips. Fixture and tarball tests confirm the `.srtb` output and package exports. Committed fixtures are synthetic, original or permissively licensed; local SpinShare downloads are used privately for extra compatibility validation.
 - **Renderer and playback:** deterministic snapshots at fixed times and difficulties, plus unit tests for transport state, seeking and time mapping.
-- **Browser flows:** load from URLs, load from files, seek and scrub, switch difficulty mid-playback, change speed, adjust volume, keyboard controls and custom element registration.
+- **Browser flows:** Playwright runs Chromium, Firefox and WebKit projects covering URL and file loading, seeking and scrubbing, difficulty switching mid-playback, speed, volume, keyboard controls, custom element registration and properties, hidden/offscreen pause, destroy and reload cleanup, malformed input and WebGL-unavailable errors, dense fixture scrubbing and narrow mobile resizing. Firefox runs headed under Xvfb on Linux so WebGL is available; Web Audio playback checks are capability-gated when a browser has no audio output device (Firefox in headless container runs skips them while rendering, loading and layout checks still run).
 - **Scene harness:** unit tests cover pure layout, curved highway maths, lane placement, note lane/colour mapping, note approach positions, flow-row beat mapping and viewport/DPR maths; Playwright tests cover fixture loading, scrub readout, deterministic canvas screenshots when returning to the same time, no frame-time accumulation, resize/backing-size updates and Play/Pause audio playback driven by the generated click track.
 - **Standalone site:** Playwright tests cover the original demo loading and playback, metadata and difficulty pills, local file picker loading with network blocked after page load, drag-and-drop, URL form/query loading, clear errors and mobile layout. Demo provenance lives in `apps/site/public/demo/README.md`.
 - **Packaging:** install packed tarballs into fresh plain and Vite projects before release rather than relying only on workspace links.

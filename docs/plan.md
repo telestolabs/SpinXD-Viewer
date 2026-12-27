@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 12 is done (custom element registration and plain HTML example). Chunk 13 is next.
+Chunk 13 is done (hardening and cross-browser pass). Chunk 14 is next.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Chunk 12 is done (custom element registration and plain HTML example). Chunk 13 
 | 10 | Public API and built-in controls | Done (2026-12-25) |
 | 11 | Standalone site and demo | Done (2026-12-25, local-first) |
 | 12 | Custom element | Done (2026-12-27) |
-| 13 | Hardening and cross-browser pass | Planned |
+| 13 | Hardening and cross-browser pass | Done (2026-12-27) |
 | 14 | Packaging and 0.1.0 release | Planned |
 
 ## Chunks
