@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Check tag matches package versions
+        run: |
+          node --input-type=module - <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          const tag = process.env.GITHUB_REF_NAME ?? "";
+          const match = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.exec(tag);
+          if (!match) {
+            throw new Error(`Release tag must be vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-beta.N, got ${tag}`);
+          }
+          const version = tag.slice(1);
+          for (const file of ["packages/chart/package.json", "packages/viewer/package.json"]) {
+            const pkg = JSON.parse(readFileSync(file, "utf8"));
+            if (pkg.version !== version) {
+              throw new Error(`${file} version ${pkg.version} does not match tag ${tag}`);
+            }
+          }
+          console.log(`Tag ${tag} matches both package versions`);
+          NODE
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run browser tests
+        run: xvfb-run -a npm run test:e2e
+
+      - name: Run packed package smoke tests
+        run: npm run test:pack
+
+      - name: Package release artifacts
+        run: |
+          set -euo pipefail
+          rm -rf release-assets
+          mkdir release-assets
+          npm pack -w @telestolabs/spinxd-chart --pack-destination release-assets
+          npm pack -w @telestolabs/spinxd-viewer --pack-destination release-assets
+          version="${GITHUB_REF_NAME#v}"
+          cp packages/viewer/dist/browser/spinxd-viewer.js "release-assets/spinxd-viewer-${version}.js"
+          (cd release-assets && sha256sum ./* > SHA256SUMS)
+          ls -la release-assets
+
+      - name: Create draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --draft \
+            --title "${GITHUB_REF_NAME}" \
+            --notes "Draft release notes pending review." \
+            release-assets/*
