@@ -5,6 +5,7 @@ export default defineConfig({
     outDir: "dist/browser",
     emptyOutDir: true,
     target: "es2022",
+    minify: "oxc",
     sourcemap: true,
     lib: {
       entry: "src/browser.ts",
