@@ -147,6 +147,26 @@ test("plain HTML example loads URLs and plays with built-in controls", async ({ 
   expect(errors).toEqual([]);
 });
 
+test("JavaScript API example loads with the built browser bundle", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await page.goto(`${baseURL}/examples/javascript.html`);
+  await page.waitForFunction(
+    () => document.querySelector<HTMLElement>("#preview .spinxd-viewer")?.dataset.state === "ready",
+    null,
+    { timeout: 15_000 },
+  );
+  await expect(page.getByTestId("viewer-controls")).toBeVisible();
+  await expect(page.getByTestId("viewer-canvas")).toBeVisible();
+  const options = await page.getByTestId("viewer-difficulty").locator("option").allTextContents();
+  expect(options).toEqual(["Hard", "Expert", "RemiXD"]);
+  expect(errors).toEqual([]);
+});
+
 test("properties accept File, Blob and Timeline inputs with events", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

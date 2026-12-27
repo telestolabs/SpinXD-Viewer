@@ -44,3 +44,6 @@ jobs:
 
       - name: Run browser tests
         run: xvfb-run -a npm run test:e2e
+
+      - name: Run packed package smoke tests
+        run: npm run test:pack

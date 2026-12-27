@@ -21,7 +21,8 @@
     "format:check": "prettier --check .",
     "test": "npm run build -w @telestolabs/spinxd-chart && npm run test --workspaces --if-present",
     "test:e2e": "playwright test",
-    "dev": "npm run dev -w spinxd-site"
+    "dev": "npm run dev -w spinxd-site",
+    "test:pack": "node scripts/smoke-pack.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
