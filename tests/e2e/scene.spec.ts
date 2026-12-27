@@ -2,6 +2,8 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { supportsAudioPlayback } from "./support";
+
 const setScrub = async (page: Page, value: number): Promise<void> => {
   await page.locator("[data-testid='scrub']").evaluate((element, nextValue) => {
     const input = element as HTMLInputElement;
@@ -113,6 +115,27 @@ test("dense readability fixture loads and scrubs deterministically", async ({ pa
   expect(errors).toEqual([]);
 });
 
+test("dense fixture scrubs across the full chart without errors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/harness.html?fixture=dense-notes");
+  await expect(page.getByTestId("status")).toContainText("Stress Bloom");
+  const canvas = page.getByTestId("scene-canvas");
+  await setScrub(page, 5.5);
+  const baseline = await canvas.screenshot();
+
+  const total = Number(await page.getByTestId("scrub").getAttribute("max"));
+  expect(total).toBeGreaterThan(10);
+  for (let time = 0; time <= total; time += 0.5) {
+    await setScrub(page, Number(time.toFixed(2)));
+  }
+  await setScrub(page, total);
+  await setScrub(page, 5.5);
+  expect((await canvas.screenshot()).equals(baseline)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("resizing the viewport updates the canvas backing size", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await page.goto("/harness.html");
@@ -144,6 +167,10 @@ test("resizing the viewport updates the canvas backing size", async ({ page }) =
 });
 
 test("audio playback advances harness time and pause stops it", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 

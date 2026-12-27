@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { supportsAudioPlayback } from "./support";
+
 interface ViewerElement extends HTMLElement {
   chart?: unknown;
   audio?: unknown;
@@ -99,6 +101,7 @@ const waitForElementReady = async (
 };
 
 test("plain HTML example loads URLs and plays with built-in controls", async ({ page }) => {
+  const audioAvailable = await supportsAudioPlayback(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -135,10 +138,12 @@ test("plain HTML example loads URLs and plays with built-in controls", async ({ 
   await expect(play).toHaveText("Play");
   const options = await page.getByTestId("viewer-difficulty").locator("option").allTextContents();
   expect(options).toEqual(["Hard", "Expert", "RemiXD"]);
-  await play.click();
-  await expect(play).toHaveText("Pause");
-  await play.click();
-  await expect(play).toHaveText("Play");
+  if (audioAvailable) {
+    await play.click();
+    await expect(play).toHaveText("Pause");
+    await play.click();
+    await expect(play).toHaveText("Play");
+  }
   expect(errors).toEqual([]);
 });
 
@@ -304,5 +309,67 @@ test("difficulty changes, event forwarding and registration helper work", async 
   expect(result.events).toContain("difficulty:Hard");
   expect(result.events.some((entry) => entry.startsWith("error:"))).toBe(true);
   expect(result.difficulty).toBe("missing");
+  expect(errors).toEqual([]);
+});
+
+test("malformed element input shows a clear error and recovers on reload", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${baseURL}/examples/plain.html`);
+  await waitForElementReady(page);
+
+  const result = await page.evaluate(async () => {
+    const element = document.querySelector<ViewerElement>("spinxd-viewer");
+    if (!element) throw new Error("example element missing");
+    const chartText = await (await fetch("/apps/site/public/demo/nebula-runner.srtb")).text();
+    const audioBlob = await (await fetch("/apps/site/public/demo/nebula-runner.wav")).blob();
+    const nextEvent = (type: string) =>
+      new Promise<Event>((resolve) => element.addEventListener(type, resolve, { once: true }));
+
+    const errorPromise = nextEvent("error");
+    element.chart = new Blob([""], { type: "application/json" });
+    const errorEvent = await errorPromise;
+    const errorDetail = (errorEvent as CustomEvent<ViewerErrorDetail>).detail;
+    const mount = element.shadowRoot?.querySelector<HTMLElement>(
+      "[data-testid='spinxd-element-mount']",
+    );
+    const brokenHost = mount?.querySelector<HTMLElement>(".spinxd-viewer");
+    const brokenError = brokenHost?.shadowRoot?.querySelector<HTMLElement>(
+      '[data-testid="viewer-error"]',
+    );
+
+    const readyPromise = nextEvent("ready");
+    element.chart = new File([chartText], "nebula-runner.srtb", { type: "application/json" });
+    element.audio = audioBlob;
+    const readyEvent = await readyPromise;
+    const readyDetail = (readyEvent as CustomEvent<ViewerReadyDetail>).detail;
+    const recoveredHost = mount?.querySelector<HTMLElement>(".spinxd-viewer");
+    const recoveredError = recoveredHost?.shadowRoot?.querySelector<HTMLElement>(
+      '[data-testid="viewer-error"]',
+    );
+    const viewerCount = mount?.querySelectorAll(".spinxd-viewer").length ?? 0;
+    element.remove();
+    const remainingAfterRemove = mount?.querySelectorAll(".spinxd-viewer").length ?? 0;
+
+    return {
+      errorMessage: errorDetail.error.message,
+      brokenErrorVisible: brokenError ? !brokenError.hidden : false,
+      brokenErrorText: brokenError?.textContent ?? "",
+      recoveredTitle: readyDetail.timeline.metadata.title,
+      recoveredState: recoveredHost?.dataset.state,
+      recoveredErrorHidden: recoveredError?.hidden ?? false,
+      viewerCount,
+      remainingAfterRemove,
+    };
+  });
+
+  expect(result.errorMessage).toContain("chart data is empty");
+  expect(result.brokenErrorVisible).toBe(true);
+  expect(result.brokenErrorText).toContain("chart data is empty");
+  expect(result.recoveredTitle).toBe("Nebula Runner");
+  expect(result.recoveredState).toBe("ready");
+  expect(result.recoveredErrorHidden).toBe(true);
+  expect(result.viewerCount).toBe(1);
+  expect(result.remainingAfterRemove).toBe(0);
   expect(errors).toEqual([]);
 });

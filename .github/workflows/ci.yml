@@ -39,8 +39,8 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
 
-      - name: Run browser smoke test
-        run: npm run test:e2e
+      - name: Run browser tests
+        run: xvfb-run -a npm run test:e2e

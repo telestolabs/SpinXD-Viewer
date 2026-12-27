@@ -5,6 +5,14 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { supportsAudioPlayback } from "./support";
+
+declare global {
+  interface Window {
+    __siteHardening?: { audioCreated: number; audioClosed: number };
+  }
+}
+
 const demoDir = join(process.cwd(), "apps/site/public/demo");
 const demoSrtb = readFileSync(join(demoDir, "nebula-runner.srtb"), "utf8");
 const demoWav = readFileSync(join(demoDir, "nebula-runner.wav"));
@@ -47,6 +55,10 @@ test("site loads the original demo with metadata, difficulties and controls", as
 });
 
 test("play demo button and built-in controls drive playback", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
   await page.goto("/");
   await waitForReady(page);
 
@@ -69,6 +81,10 @@ test("play demo button and built-in controls drive playback", async ({ page }) =
 });
 
 test("AudioContext is created only when the user starts playback", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
   await page.addInitScript(() => {
     const OriginalAudioContext = window.AudioContext;
     const state = { count: 0 };
@@ -101,6 +117,7 @@ test("AudioContext is created only when the user starts playback", async ({ page
 });
 
 test("local file selection loads chart and audio without network access", async ({ page }) => {
+  const audioAvailable = await supportsAudioPlayback(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -122,9 +139,11 @@ test("local file selection loads chart and audio without network access", async 
   );
   expect(requests).toEqual([]);
 
-  await page.getByTestId("viewer-play").click();
-  await expect.poll(() => sliderValue(page)).toBeGreaterThan(0.1);
-  await page.getByTestId("viewer-play").click();
+  if (audioAvailable) {
+    await page.getByTestId("viewer-play").click();
+    await expect.poll(() => sliderValue(page)).toBeGreaterThan(0.1);
+    await page.getByTestId("viewer-play").click();
+  }
   expect(errors).toEqual([]);
 });
 
@@ -189,6 +208,60 @@ test("URL loading supports form input and query deep links", async ({ page }) =>
   await page.getByTestId("load-urls").click();
   await waitForReady(page);
   await expect(page.getByTestId("source-badge")).toHaveText("From URLs");
+});
+
+test("reloading a source destroys the previous viewer and closes audio", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const state = { audioCreated: 0, audioClosed: 0 };
+    window.__siteHardening = state;
+    const OriginalAudioContext = window.AudioContext;
+    class TrackedAudioContext extends OriginalAudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        state.audioCreated += 1;
+      }
+
+      override close(): Promise<void> {
+        state.audioClosed += 1;
+        return super.close();
+      }
+    }
+    window.AudioContext = TrackedAudioContext;
+  });
+
+  await page.goto("/");
+  await waitForReady(page);
+  await page.getByTestId("play-demo").click();
+  await expect.poll(() => sliderValue(page)).toBeGreaterThan(0.1);
+
+  await page.getByTestId("chart-file").setInputFiles(demoSrtbPath);
+  await page.getByTestId("audio-file").setInputFiles(demoWavPath);
+  await waitForReady(page);
+  await expect(page.getByTestId("source-badge")).toHaveText("Local files");
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__siteHardening?.audioClosed)) ?? 0)
+    .toBeGreaterThanOrEqual(1);
+
+  const result = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>(".spinxd-viewer");
+    return {
+      audioCreated: window.__siteHardening?.audioCreated ?? 0,
+      audioClosed: window.__siteHardening?.audioClosed ?? 0,
+      viewerRoots: document.querySelectorAll(".spinxd-viewer").length,
+      canvases: host?.shadowRoot?.querySelectorAll("canvas").length ?? 0,
+    };
+  });
+  expect(result.audioCreated).toBe(1);
+  expect(result.audioClosed).toBeGreaterThanOrEqual(1);
+  expect(result.viewerRoots).toBe(1);
+  expect(result.canvases).toBe(1);
+  expect(errors).toEqual([]);
 });
 
 test("missing URL fields, bad files and load errors show clear messages", async ({ page }) => {

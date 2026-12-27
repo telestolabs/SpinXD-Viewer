@@ -101,6 +101,9 @@ describe("loadChart", () => {
   });
 
   it("reports invalid JSON, invalid UTF-8, invalid Timeline and invalid SRTB clearly", async () => {
+    await expect(loadChart("")).rejects.toThrow("chart data is empty");
+    await expect(loadChart("  \n\t ")).rejects.toThrow("chart data is empty");
+    await expect(loadChart(new Uint8Array([]))).rejects.toThrow("chart data is empty");
     await expect(loadChart("{not json")).rejects.toThrow("Invalid chart data");
     await expect(loadChart("[]")).rejects.toThrow("expected a JSON object");
     await expect(loadChart(new Uint8Array([0xff, 0xfe]))).rejects.toThrow("valid UTF-8");

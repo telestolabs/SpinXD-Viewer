@@ -2,6 +2,8 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { supportsAudioPlayback } from "./support";
+
 interface DifficultyInfo {
   slot: number;
   type: number;
@@ -32,12 +34,20 @@ interface ViewerBridge {
   destroy(): void;
 }
 
+interface HardeningState {
+  audioCreated: number;
+  audioClosed: number;
+  rafCalls: number;
+  rafActive: number;
+}
+
 declare global {
   interface Window {
     spinxdViewer?: ViewerBridge;
     spinxdViewerReady?: boolean;
     spinxdViewerError?: string;
     viewerTestEvents?: string[];
+    __hardening?: HardeningState;
   }
 }
 
@@ -157,6 +167,10 @@ test("beat hold frame draws both green rails", async ({ page }) => {
 });
 
 test("built-in controls drive playback, seek, speed, volume and mute", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await waitForViewerReady(page);
@@ -203,6 +217,10 @@ test("built-in controls drive playback, seek, speed, volume and mute", async ({ 
 });
 
 test("API drives playback, events and host-controlled time", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await waitForViewerReady(page, "?controls=0");
@@ -298,6 +316,10 @@ test("API drives playback, events and host-controlled time", async ({ page }) =>
 test("difficulty switching keeps time and playback while hiding inactive slots", async ({
   page,
 }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
   await waitForViewerReady(page);
   await page.evaluate(() => {
     const viewer = window.spinxdViewer;
@@ -357,6 +379,10 @@ test("difficulty switching keeps time and playback while hiding inactive slots",
 });
 
 test("keyboard shortcuts toggle playback and seek", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
   await waitForViewerReady(page);
   await page.getByTestId("viewer-canvas").focus();
   await page.keyboard.press("Space");
@@ -408,6 +434,145 @@ test("destroy removes the viewer and cleanly rejects further calls", async ({ pa
   expect(error).toContain("destroyed");
 });
 
+test("destroy while playing closes audio, stops loops and releases resources", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
+  await page.addInitScript(() => {
+    const state: HardeningState = {
+      audioCreated: 0,
+      audioClosed: 0,
+      rafCalls: 0,
+      rafActive: 0,
+    };
+    window.__hardening = state;
+
+    const OriginalAudioContext = window.AudioContext;
+    class TrackedAudioContext extends OriginalAudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        state.audioCreated += 1;
+      }
+
+      override close(): Promise<void> {
+        state.audioClosed += 1;
+        return super.close();
+      }
+    }
+    window.AudioContext = TrackedAudioContext;
+
+    const originalRaf = window.requestAnimationFrame.bind(window);
+    const originalCancel = window.cancelAnimationFrame.bind(window);
+    const active = new Set<number>();
+    window.requestAnimationFrame = (callback: FrameRequestCallback): number => {
+      state.rafCalls += 1;
+      let id = 0;
+      id = originalRaf((time) => {
+        active.delete(id);
+        state.rafActive = active.size;
+        callback(time);
+      });
+      active.add(id);
+      state.rafActive = active.size;
+      return id;
+    };
+    window.cancelAnimationFrame = (id: number): void => {
+      active.delete(id);
+      state.rafActive = active.size;
+      originalCancel(id);
+    };
+  });
+
+  await waitForViewerReady(page, "?controls=0");
+  await page.evaluate(async () => window.spinxdViewer?.play());
+  await page.waitForFunction(() => (window.spinxdViewer?.currentTime ?? 0) > 0.15);
+  const activeBefore = await page.evaluate(() => window.__hardening);
+  expect(activeBefore?.audioCreated).toBe(1);
+  expect(activeBefore?.rafActive ?? 0).toBeGreaterThan(0);
+
+  await page.evaluate(() => window.spinxdViewer?.destroy());
+  await expect(page.getByTestId("viewer-canvas")).toHaveCount(0);
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__hardening?.audioClosed)) ?? 0)
+    .toBeGreaterThanOrEqual(1);
+  const callsAfterDestroy = await page.evaluate(() => window.__hardening?.rafCalls ?? 0);
+  await page.waitForTimeout(200);
+  const afterWait = await page.evaluate(() => window.__hardening);
+  expect(afterWait?.rafCalls).toBe(callsAfterDestroy);
+  expect(afterWait?.rafActive).toBe(0);
+  expect(afterWait?.audioCreated).toBe(1);
+});
+
+test("playback pauses when the page is hidden or the viewer is offscreen", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
+  await waitForViewerReady(page, "?controls=0");
+  await page.evaluate(async () => window.spinxdViewer?.play());
+  await expect.poll(async () => (await stateOf(page)).state).toBe("playing");
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(async () => (await stateOf(page)).state).toBe("paused");
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    const spacer = document.createElement("div");
+    spacer.style.height = "2000px";
+    document.body.append(spacer);
+    window.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(100);
+  await page.evaluate(async () => window.spinxdViewer?.play());
+  await expect.poll(async () => (await stateOf(page)).state).toBe("playing");
+
+  await page.evaluate(() => window.scrollTo(0, 1800));
+  await expect.poll(async () => (await stateOf(page)).state, { timeout: 5000 }).toBe("paused");
+});
+
+test("shows a clear error when WebGL is unavailable", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      options?: unknown,
+    ) {
+      if (type === "webgl" || type === "webgl2" || type === "experimental-webgl") {
+        return null;
+      }
+      return originalGetContext.call(
+        this,
+        type as "2d",
+        options as CanvasRenderingContext2DSettings,
+      );
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+
+  await page.goto("/viewer.html");
+  await page.waitForFunction(() => typeof document.body.dataset.error === "string", null, {
+    timeout: 15_000,
+  });
+  await expect(page.getByTestId("viewer-error")).toBeVisible();
+  await expect(page.getByTestId("viewer-error")).toContainText("WebGL is not available");
+  await expect(page.getByTestId("viewer-controls")).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});
+
 test("controls stay touch-friendly on a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await waitForViewerReady(page);
@@ -422,4 +587,48 @@ test("controls stay touch-friendly on a narrow viewport", async ({ page }) => {
   expect(controlsBox?.y ?? 0).toBeGreaterThanOrEqual(
     (canvasBox?.y ?? 0) + (canvasBox?.height ?? 0) - 1,
   );
+});
+
+test("narrow mobile viewport resizes cleanly while playback continues", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  await waitForViewerReady(page);
+  const layout = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth + 1);
+  const playBox = await page.getByTestId("viewer-play").boundingBox();
+  expect(playBox?.height ?? 0).toBeGreaterThanOrEqual(36);
+  expect(playBox?.width ?? 0).toBeGreaterThanOrEqual(36);
+  const controlsBox = await page.getByTestId("viewer-controls").boundingBox();
+  expect(controlsBox?.width ?? 0).toBeLessThanOrEqual(320);
+  const canvas = page.getByTestId("viewer-canvas");
+  expect((await canvas.boundingBox())?.height ?? 0).toBeGreaterThan(100);
+
+  await page.getByTestId("viewer-play").click();
+  await page.waitForFunction(() => (window.spinxdViewer?.currentTime ?? 0) > 0.1);
+  const before = await canvas.evaluate((element) => {
+    const node = element as HTMLCanvasElement;
+    return { width: node.width, clientWidth: node.clientWidth };
+  });
+  await page.setViewportSize({ width: 640, height: 420 });
+  await expect
+    .poll(async () =>
+      canvas.evaluate((element) => {
+        const node = element as HTMLCanvasElement;
+        return node.width === Math.max(1, Math.round(node.clientWidth * window.devicePixelRatio));
+      }),
+    )
+    .toBe(true);
+  const after = await canvas.evaluate((element) => {
+    const node = element as HTMLCanvasElement;
+    return { width: node.width, clientWidth: node.clientWidth };
+  });
+  expect(after.width).not.toBe(before.width);
+  expect((await stateOf(page)).state).toBe("playing");
+  await page.evaluate(() => window.spinxdViewer?.pause());
 });
