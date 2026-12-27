@@ -292,7 +292,8 @@ test("difficulty changes, event forwarding and registration helper work", async 
     element.setAttribute("difficulty", "missing");
     await new Promise((resolveWait) => setTimeout(resolveWait, 50));
 
-    const elementEntry: string = "/packages/viewer/dist/element.js";
+    const elementEntry: string =
+      "/node_modules/@telestolabs/spinxd-viewer/dist/browser/spinxd-viewer.js";
     const module = (await import(elementEntry)) as unknown as ElementModule;
     const registered = module.registerViewerElement("custom-preview");
     const custom = document.createElement("custom-preview");
