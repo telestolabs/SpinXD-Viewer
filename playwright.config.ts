@@ -28,7 +28,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build -w spinxd-chart && npm run build -w spinxd-viewer && npm run dev -w spinxd-site -- --host 127.0.0.1 --port ${port}`,
+    command: `npm run build -w @telestolabs/spinxd-chart && npm run build -w @telestolabs/spinxd-viewer && npm run dev -w spinxd-site -- --host 127.0.0.1 --port ${port}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
