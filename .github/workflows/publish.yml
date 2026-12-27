@@ -1,0 +1,84 @@
+name: Publish npm packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (vMAJOR.MINOR.PATCH)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Check release tag matches package versions
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          node --input-type=module - <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          const tag = process.env.TAG_NAME ?? "";
+          const match = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.exec(tag);
+          if (!match) {
+            throw new Error(`Release tag must be vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-beta.N, got ${tag}`);
+          }
+          const version = tag.slice(1);
+          for (const file of ["packages/chart/package.json", "packages/viewer/package.json"]) {
+            const pkg = JSON.parse(readFileSync(file, "utf8"));
+            if (pkg.version !== version) {
+              throw new Error(`${file} version ${pkg.version} does not match tag ${tag}`);
+            }
+          }
+          console.log(`Tag ${tag} matches both package versions`);
+          NODE
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Publish packages to npm
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease || false }}
+        run: |
+          set -euo pipefail
+          version="${TAG_NAME#v}"
+          dist_tag="latest"
+          if [ "${RELEASE_PRERELEASE}" = "true" ] || [[ "${version}" == *-* ]]; then
+            dist_tag="next"
+          fi
+          publish_package() {
+            local package_name="$1"
+            local workspace="$2"
+            if npm view "${package_name}@${version}" version >/dev/null 2>&1; then
+              echo "${package_name}@${version} is already published; skipping"
+              return 0
+            fi
+            npm publish -w "${workspace}" --access public --tag "${dist_tag}"
+          }
+          publish_package "@telestolabs/spinxd-chart" "@telestolabs/spinxd-chart"
+          publish_package "@telestolabs/spinxd-viewer" "@telestolabs/spinxd-viewer"

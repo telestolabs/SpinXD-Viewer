@@ -231,7 +231,7 @@ viewer.destroy();
 - Public packages are `@telestolabs/spinxd-chart` and `@telestolabs/spinxd-viewer` at matching versions (0.1.0 for the first release), published under the free `@telestolabs` npm organisation with public access.
 - Each package keeps `dist/` plus declarations in its tarball; the viewer also ships the self-contained browser ESM bundle at `dist/browser/spinxd-viewer.js` with its source map.
 - `npm run test:pack` packs both packages and tests them in fresh plain HTML/JavaScript and Vite projects, including SSR-safe root and element imports, declarations, both browser examples and a Vite build.
-- Pushing a `v*` tag triggers `.github/workflows/release.yml`, which verifies the tag matches both package versions, runs the full checks, creates both npm tarballs plus `spinxd-viewer-<version>.js` and `SHA256SUMS`, and opens a draft GitHub release for review. Release titles, notes, artifact rules and npm publish order are in [release.md](release.md).
+- Pushing a `v*` tag triggers `.github/workflows/release.yml`, which verifies the tag matches both package versions, runs the full checks, creates both npm tarballs plus `spinxd-viewer-<version>.js` and `SHA256SUMS`, and opens a draft GitHub release for review. Publishing that GitHub release triggers `.github/workflows/publish.yml`, which publishes both packages through npm Trusted Publishing (OIDC, no stored token) in chart-then-viewer order and supports manual dispatch; already-published versions are skipped. Release titles, notes, artifact rules and npm publishing rules are in [release.md](release.md).
 
 ### Iframe page
 

@@ -64,25 +64,38 @@ published. Prereleases are marked as prereleases, not as the latest release.
 5. Review the draft: write or approve the hand-written release title and body,
    check the attached files and checksum, then publish it. Use the prerelease
    checkbox for `-beta.N` tags.
+6. Publishing the GitHub release triggers `.github/workflows/publish.yml`, which
+   checks the tag and package versions again, builds and tests the tagged commit,
+   and publishes the npm packages using Trusted Publishing.
 
 ## npm publishing
 
 Publish `@telestolabs/spinxd-chart` before `@telestolabs/spinxd-viewer`, because
 the viewer depends on the chart version.
 
-- First publish of a brand-new package: a maintainer publishes manually from a
-  clean checkout of the tagged commit with their own npm login and 2FA:
+- Ongoing releases publish automatically from `.github/workflows/publish.yml`
+  when a GitHub release is published. The workflow uses short-lived OIDC
+  credentials through npm Trusted Publishing, with no stored npm token.
+- Configure a Trusted Publisher for **both** packages on npmjs.com: package
+  Settings → Trusted Publisher → GitHub Actions, organisation `telestolabs`,
+  repository `SpinXD-Viewer`, workflow filename `publish.yml`, allow
+  `npm publish`. It must complete a successful publish within 2 days of creation
+  or it expires and must be recreated. The workflow can also be run manually
+  from the Actions tab with a release tag.
+- The workflow skips a package version that is already on npm, so a partial or
+  re-run publish does not fail on the package that already succeeded.
+- Prereleases publish under the `next` dist-tag instead of `latest`.
+- The first publish of a brand-new package without Trusted Publishing uses a
+  maintainer's npm login and 2FA:
   ```bash
   npm publish -w @telestolabs/spinxd-chart --access public
   npm publish -w @telestolabs/spinxd-viewer --access public
   ```
 - Verify both versions with `npm view @telestolabs/spinxd-chart version` and
   `npm view @telestolabs/spinxd-viewer version`.
-- After both packages exist, configure an npm Trusted Publisher for each package
-  (GitHub Actions, repo `telestolabs/SpinXD-Viewer`) or use a scoped granular
-  token stored as a repository secret. Prefer Trusted Publishing so CI publishes
-  from the reviewed GitHub release without a long-lived token.
-- Prereleases publish under the `next` dist-tag instead of `latest`.
+- After Trusted Publishing works, restrict token publishing on each package
+  (Settings → Publishing access → Require two-factor authentication and disallow
+  tokens).
 - Both packages are public and scoped. Keep `"publishConfig": { "access": "public" }`
   in each package manifest so a scoped publish cannot accidentally request a paid
   private package.
@@ -101,5 +114,6 @@ the viewer depends on the chart version.
 - [ ] Demo assets are original or CC0 with provenance recorded
 - [ ] No personal paths, secrets or third-party game/chart content in the repo
 - [ ] Draft GitHub release reviewed for title, body, assets and checksums
-- [ ] npm packages published in order and verified
 - [ ] GitHub release published (marked prerelease when applicable)
+- [ ] npm publish workflow passed or packages were published in chart-then-viewer order
+- [ ] npm package versions verified; Trusted Publisher validated when configured
