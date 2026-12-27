@@ -171,6 +171,8 @@ try {
   const viewerPack = packWorkspace(viewerDir, tarballDir);
   requireFiles("chart", chartPack, [
     "package.json",
+    "README.md",
+    "LICENSE",
     "dist/index.js",
     "dist/index.d.ts",
     "dist/srtb/index.js",
@@ -178,6 +180,8 @@ try {
   ]);
   requireFiles("viewer", viewerPack, [
     "package.json",
+    "README.md",
+    "LICENSE",
     "dist/index.js",
     "dist/index.d.ts",
     "dist/element.js",
