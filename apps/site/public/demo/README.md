@@ -17,6 +17,6 @@ Files:
 No game soundtrack, official chart data, game art, fonts, logos or third-party SpinXD content is included. Regenerate after building the chart package:
 
 ```bash
-npm run build -w spinxd-chart
+npm run build -w @telestolabs/spinxd-chart
 node scripts/generate-demo-assets.mjs
 ```

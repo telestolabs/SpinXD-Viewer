@@ -1,8 +1,8 @@
-import { TIMELINE_SCHEMA_VERSION } from "spinxd-chart";
+import { TIMELINE_SCHEMA_VERSION } from "@telestolabs/spinxd-chart";
 
 export { TIMELINE_SCHEMA_VERSION };
 
-export const VIEWER_PACKAGE_NAME = "spinxd-viewer";
+export const VIEWER_PACKAGE_NAME = "@telestolabs/spinxd-viewer";
 
 export * from "./transport/index.js";
 export { SceneRendererError, createSceneRenderer } from "./scene/index.js";

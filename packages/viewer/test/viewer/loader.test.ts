@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Timeline } from "spinxd-chart";
+import type { Timeline } from "@telestolabs/spinxd-chart";
 
 import { loadAudio, loadChart } from "../../src/loader.js";
 import type { ViewerAudioInput, ViewerChartInput } from "../../src/viewer-types.js";

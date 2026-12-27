@@ -1,4 +1,4 @@
-import type { SrtbInput, Timeline, TimelineDifficulty } from "spinxd-chart";
+import type { SrtbInput, Timeline, TimelineDifficulty } from "@telestolabs/spinxd-chart";
 
 import type { AudioInput } from "./transport/audio.js";
 import type { TransportState } from "./transport/types.js";

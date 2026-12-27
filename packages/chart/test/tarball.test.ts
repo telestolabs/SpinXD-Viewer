@@ -78,7 +78,7 @@ describe("packed chart package", () => {
         join(freshDir, "smoke.mjs"),
         [
           'import { readFileSync } from "node:fs";',
-          'import { readSrtb, writeSrtb, validateTimeline } from "spinxd-chart";',
+          'import { readSrtb, writeSrtb, validateTimeline } from "@telestolabs/spinxd-chart";',
           'const source = readFileSync("sample.srtb", "utf8");',
           "const timeline = readSrtb(source);",
           'if (!validateTimeline(timeline).ok) throw new Error("invalid timeline");',
@@ -101,13 +101,13 @@ describe("packed chart package", () => {
       writeFileSync(
         join(freshDir, "types.ts"),
         [
-          'import { readSrtb, writeSrtb, validateTimeline } from "spinxd-chart";',
+          'import { readSrtb, writeSrtb, validateTimeline } from "@telestolabs/spinxd-chart";',
           "import type {",
           "  SrtbInput,",
           "  Timeline,",
           "  TimelineNote,",
           "  TimelineValidationResult,",
-          '} from "spinxd-chart";',
+          '} from "@telestolabs/spinxd-chart";',
           "",
           'const input: SrtbInput = "{}";',
           "const timeline: Timeline = readSrtb(input);",

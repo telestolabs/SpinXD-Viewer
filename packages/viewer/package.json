@@ -1,9 +1,8 @@
 {
-  "name": "spinxd-viewer",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@telestolabs/spinxd-viewer",
+  "version": "0.1.0",
   "description": "Embeddable 3D previewer for Spin Rhythm XD charts",
-  "license": "AGPL-3.0-only",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "sideEffects": [
     "./dist/element.js"
@@ -23,6 +22,25 @@
       "import": "./dist/element.js"
     }
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/telestolabs/SpinXD-Viewer.git",
+    "directory": "packages/viewer"
+  },
+  "homepage": "https://github.com/telestolabs/SpinXD-Viewer#readme",
+  "bugs": {
+    "url": "https://github.com/telestolabs/SpinXD-Viewer/issues"
+  },
+  "keywords": [
+    "spin rhythm xd",
+    "chart",
+    "previewer",
+    "viewer",
+    "three"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -30,7 +48,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "spinxd-chart": "0.0.0",
+    "@telestolabs/spinxd-chart": "0.1.0",
     "three": "^0.188.0"
   },
   "devDependencies": {

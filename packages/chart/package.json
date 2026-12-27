@@ -1,9 +1,8 @@
 {
-  "name": "spinxd-chart",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@telestolabs/spinxd-chart",
+  "version": "0.1.0",
   "description": "SRTB and Timeline format package for SpinXD Viewer and SpinXD Generator",
-  "license": "AGPL-3.0-only",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -16,6 +15,24 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/telestolabs/SpinXD-Viewer.git",
+    "directory": "packages/chart"
+  },
+  "homepage": "https://github.com/telestolabs/SpinXD-Viewer#readme",
+  "bugs": {
+    "url": "https://github.com/telestolabs/SpinXD-Viewer/issues"
+  },
+  "keywords": [
+    "spin rhythm xd",
+    "srtb",
+    "chart",
+    "timeline"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

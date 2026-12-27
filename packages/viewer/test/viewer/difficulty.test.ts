@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import type { Timeline } from "spinxd-chart";
+import type { Timeline } from "@telestolabs/spinxd-chart";
 
 import { listActiveDifficulties, resolveDifficulty } from "../../src/viewer.js";
 

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Workspace for SpinXD Viewer and its shared chart package",
-  "license": "AGPL-3.0-only",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -14,12 +14,12 @@
     "apps/site"
   ],
   "scripts": {
-    "build": "npm run build -w spinxd-chart && npm run build -w spinxd-viewer && npm run build -w spinxd-site",
-    "typecheck": "npm run build -w spinxd-chart && npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json",
+    "build": "npm run build -w @telestolabs/spinxd-chart && npm run build -w @telestolabs/spinxd-viewer && npm run build -w spinxd-site",
+    "typecheck": "npm run build -w @telestolabs/spinxd-chart && npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run build -w spinxd-chart && npm run test --workspaces --if-present",
+    "test": "npm run build -w @telestolabs/spinxd-chart && npm run test --workspaces --if-present",
     "test:e2e": "playwright test",
     "dev": "npm run dev -w spinxd-site"
   },

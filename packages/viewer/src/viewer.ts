@@ -1,4 +1,4 @@
-import type { Timeline } from "spinxd-chart";
+import type { Timeline } from "@telestolabs/spinxd-chart";
 
 import {
   createViewerControls,

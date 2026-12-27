@@ -5,7 +5,7 @@ import {
   type Viewer,
   type ViewerDifficulty,
   type ViewerOptions,
-} from "spinxd-viewer";
+} from "@telestolabs/spinxd-viewer";
 
 const DEMO = {
   chart: "./demo/nebula-runner.srtb",

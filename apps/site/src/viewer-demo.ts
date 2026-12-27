@@ -1,5 +1,5 @@
-import { beatToTime, validateTimeline, type Timeline } from "spinxd-chart";
-import { createViewer, type Viewer, type ViewerOptions } from "spinxd-viewer";
+import { beatToTime, validateTimeline, type Timeline } from "@telestolabs/spinxd-chart";
+import { createViewer, type Viewer, type ViewerOptions } from "@telestolabs/spinxd-viewer";
 
 import sixDifficultiesData from "../../../packages/chart/test/fixtures/timeline/six-difficulties-remixd.timeline.json";
 import allNotesData from "../../../packages/chart/test/fixtures/timeline/format0-all-notes.timeline.json";

@@ -42,7 +42,7 @@ import {
   type Timeline,
   type TimelineNote,
   type TimelineNoteColor,
-} from "spinxd-chart";
+} from "@telestolabs/spinxd-chart";
 
 import {
   SCENE_LAYOUT,

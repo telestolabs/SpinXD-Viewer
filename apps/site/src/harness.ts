@@ -1,13 +1,13 @@
 import "./harness.css";
 
-import { beatToTime, validateTimeline, type Timeline } from "spinxd-chart";
+import { beatToTime, validateTimeline, type Timeline } from "@telestolabs/spinxd-chart";
 import {
   TIMELINE_SCHEMA_VERSION,
   VIEWER_PACKAGE_NAME,
   WebAudioTransport,
   createSceneRenderer,
   type SceneRenderer,
-} from "spinxd-viewer";
+} from "@telestolabs/spinxd-viewer";
 
 import allNotesData from "../../../packages/chart/test/fixtures/timeline/format0-all-notes.timeline.json";
 import denseNotesData from "../../../packages/chart/test/fixtures/timeline/dense-notes.timeline.json";

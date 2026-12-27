@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
-import type { Timeline, TimelineNote } from "spinxd-chart";
+import type { Timeline, TimelineNote } from "@telestolabs/spinxd-chart";
 
 import {
   SCENE_LAYOUT,

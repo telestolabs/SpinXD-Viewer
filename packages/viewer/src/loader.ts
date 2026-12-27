@@ -1,4 +1,4 @@
-import { readSrtb, validateTimeline, type Timeline } from "spinxd-chart";
+import { readSrtb, validateTimeline, type Timeline } from "@telestolabs/spinxd-chart";
 
 import { decodeAudioInput } from "./transport/audio.js";
 import type { ViewerAudioInput, ViewerChartInput } from "./viewer-types.js";

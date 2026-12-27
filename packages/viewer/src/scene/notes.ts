@@ -1,4 +1,4 @@
-import type { TimelineNote, TimelineNoteColor } from "spinxd-chart";
+import type { TimelineNote, TimelineNoteColor } from "@telestolabs/spinxd-chart";
 
 import { noteApproachAt, noteLaneX, noteVisibleAt } from "./layout.js";
 
