@@ -106,8 +106,9 @@ const ZONE_ARROW_LIFT = 0.014;
 const ZONE_BAND_WIDTH_FACTOR = 0.94;
 const ZONE_CELL_COUNT = 5;
 const BEAT_HOLD_BAR_WIDTH = SCENE_LAYOUT.highwayWidth * ZONE_BAND_WIDTH_FACTOR;
+const BEAT_HOLD_RAIL_WIDTH = SCENE_LAYOUT.highwayWidth * 0.09;
 const BEAT_HOLD_BEAM_BOTTOM_LIFT = 0.014;
-const BEAT_HOLD_BEAM_TOP_LIFT = 0.055;
+const BEAT_HOLD_BEAM_TOP_LIFT = 0.072;
 const BEAT_HOLD_RELEASE_ARROW_OFFSET = 0.02;
 const BEAT_HOLD_END_DEPTH = 0.22;
 const BEAT_HOLD_END_HEIGHT = 0.145;
@@ -496,6 +497,17 @@ const createTrailMaterial = (opacity = 1): MeshStandardMaterial => {
   });
 };
 
+const createBeatHoldMaterial = (): MeshStandardMaterial =>
+  createSurfaceMaterial({
+    vertexColors: true,
+    roughness: SCENE_PALETTE.materials.trailRoughness,
+    metalness: SCENE_PALETTE.materials.trailMetalness,
+    side: DoubleSide,
+    transparent: true,
+    opacity: 1,
+    depthWrite: false,
+  });
+
 const createHoldReleaseChevronShape = (
   width: number,
   bandDepth: number,
@@ -734,9 +746,10 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.beatHoldMesh = this.addMesh(
       this.highwayGroup,
       this.beatHoldBuffer.geometry,
-      this.trackMaterial(createTrailMaterial()),
+      this.trackMaterial(createBeatHoldMaterial()),
     );
     this.beatHoldMesh.frustumCulled = false;
+    this.beatHoldMesh.renderOrder = 2;
     this.beatHoldEnds = this.createNoteInstances(
       createBeatHoldEndGeometry(),
       createNoteBodyMaterial(),
@@ -1224,16 +1237,11 @@ class ThreeSceneRenderer implements SceneRenderer {
     if (!(depth > 0)) return;
     const radius = SCENE_LAYOUT.highwayCurveRadius;
     const halfWidth = BEAT_HOLD_BAR_WIDTH / 2;
-    const [baseR, baseG, baseB] = BEAT_HOLD_COLOR_RGB;
-    const beamShade = SCENE_PALETTE.shading.beatHoldBeam;
-    const r = baseR * beamShade;
-    const g = baseG * beamShade;
-    const b = baseB * beamShade;
-    const sideShade = SCENE_PALETTE.shading.trailSide;
+    const [r, g, b] = BEAT_HOLD_COLOR_RGB;
+    const sideShade = SCENE_PALETTE.shading.trailSide * SCENE_PALETTE.shading.beatHoldBeam;
     const sr = r * sideShade;
     const sg = g * sideShade;
     const sb = b * sideShade;
-    const across = 24;
     const top = (x: number, z: number, cr: number, cg: number, cb: number): number => {
       const normal = createHighwayNormal(x, radius);
       return this.beatHoldBuffer.addVertex(
@@ -1259,38 +1267,32 @@ class ThreeSceneRenderer implements SceneRenderer {
     ): number =>
       this.beatHoldBuffer.addVertex(x, highwayCurveY(x, radius) + lift, z, nx, 0, 0, cr, cg, cb);
 
-    const nearTop: number[] = [];
-    const farTop: number[] = [];
-    for (let index = 0; index <= across; index += 1) {
-      const x = -halfWidth + (2 * halfWidth * index) / across;
-      nearTop.push(top(x, zNear, r, g, b));
-      farTop.push(top(x, zFar, r, g, b));
-    }
-    for (let index = 0; index < across; index += 1) {
-      const nearLeft = nearTop[index];
-      const nearRight = nearTop[index + 1];
-      const farLeft = farTop[index];
-      const farRight = farTop[index + 1];
-      if (
-        nearLeft !== undefined &&
-        nearRight !== undefined &&
-        farLeft !== undefined &&
-        farRight !== undefined
-      ) {
-        this.beatHoldBuffer.addQuad(nearLeft, nearRight, farRight, farLeft);
-      }
-    }
-
     for (const direction of [-1, 1] as const) {
-      const edgeX = direction * halfWidth;
-      const nearEdgeTop = side(edgeX, zNear, BEAT_HOLD_BEAM_TOP_LIFT, direction, sr, sg, sb);
-      const farEdgeTop = side(edgeX, zFar, BEAT_HOLD_BEAM_TOP_LIFT, direction, sr, sg, sb);
-      const nearEdgeBottom = side(edgeX, zNear, BEAT_HOLD_BEAM_BOTTOM_LIFT, direction, sr, sg, sb);
-      const farEdgeBottom = side(edgeX, zFar, BEAT_HOLD_BEAM_BOTTOM_LIFT, direction, sr, sg, sb);
+      const outerX = direction * halfWidth;
+      const innerX = direction * (halfWidth - BEAT_HOLD_RAIL_WIDTH);
+      const railNearOuter = top(outerX, zNear, r, g, b);
+      const railNearInner = top(innerX, zNear, r, g, b);
+      const railFarOuter = top(outerX, zFar, r, g, b);
+      const railFarInner = top(innerX, zFar, r, g, b);
       if (direction === -1) {
-        this.beatHoldBuffer.addQuad(nearEdgeTop, farEdgeTop, farEdgeBottom, nearEdgeBottom);
+        this.beatHoldBuffer.addQuad(railNearOuter, railNearInner, railFarInner, railFarOuter);
       } else {
-        this.beatHoldBuffer.addQuad(nearEdgeTop, nearEdgeBottom, farEdgeBottom, farEdgeTop);
+        this.beatHoldBuffer.addQuad(railNearOuter, railFarOuter, railFarInner, railNearInner);
+      }
+
+      for (const face of [
+        { x: outerX, normal: direction },
+        { x: innerX, normal: -direction },
+      ] as const) {
+        const nearTop = side(face.x, zNear, BEAT_HOLD_BEAM_TOP_LIFT, face.normal, sr, sg, sb);
+        const farTop = side(face.x, zFar, BEAT_HOLD_BEAM_TOP_LIFT, face.normal, sr, sg, sb);
+        const nearBottom = side(face.x, zNear, BEAT_HOLD_BEAM_BOTTOM_LIFT, face.normal, sr, sg, sb);
+        const farBottom = side(face.x, zFar, BEAT_HOLD_BEAM_BOTTOM_LIFT, face.normal, sr, sg, sb);
+        if (face.normal > 0) {
+          this.beatHoldBuffer.addQuad(nearTop, nearBottom, farBottom, farTop);
+        } else {
+          this.beatHoldBuffer.addQuad(nearTop, farTop, farBottom, nearBottom);
+        }
       }
     }
 

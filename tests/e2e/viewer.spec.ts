@@ -120,6 +120,42 @@ test("hiding controls leaves the full viewer height for the canvas", async ({ pa
   expect(Math.abs((mountBox?.height ?? 0) - (canvasBox?.height ?? 0))).toBeLessThan(4);
 });
 
+test("beat hold frame draws both green rails", async ({ page }) => {
+  await waitForViewerReady(page, "?fixture=all-notes&difficulty=2");
+  await setRangeValue(page, "viewer-scrub", "4.4");
+  await expect.poll(async () => (await stateOf(page)).time).toBeCloseTo(4.4, 1);
+  const png = await page.getByTestId("viewer-canvas").screenshot();
+  const counts = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("2d context unavailable");
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let left = 0;
+    let right = 0;
+    for (let y = Math.floor(canvas.height * 0.5); y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const offset = (y * canvas.width + x) * 4;
+        const red = pixels[offset] ?? 0;
+        const green = pixels[offset + 1] ?? 0;
+        const blue = pixels[offset + 2] ?? 0;
+        if (green > 170 && green > red + 40 && green > blue + 60 && blue < 160) {
+          if (x < canvas.width * 0.45) left += 1;
+          else if (x > canvas.width * 0.55) right += 1;
+        }
+      }
+    }
+    return { left, right };
+  }, png.toString("base64"));
+  expect(counts.left).toBeGreaterThan(100);
+  expect(counts.right).toBeGreaterThan(100);
+});
+
 test("built-in controls drive playback, seek, speed, volume and mute", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
