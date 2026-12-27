@@ -33,7 +33,7 @@ const KEYBOARD_SEEK_SECONDS = 5;
 
 export const formatViewerTime = (seconds: number): string => {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const whole = Math.floor(seconds);
+  const whole = Math.floor(Math.round(seconds * 1000) / 1000);
   const minutes = Math.floor(whole / 60);
   const remainder = whole % 60;
   return `${minutes}:${String(remainder).padStart(2, "0")}`;

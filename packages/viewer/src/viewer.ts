@@ -263,6 +263,8 @@ class ViewerController implements Viewer {
   private animationFrame = 0;
   private lastTime = 0;
   private destroyed = false;
+  private visibilityListener: (() => void) | null = null;
+  private intersectionObserver: IntersectionObserver | null = null;
 
   constructor(container: HTMLElement, options: ViewerOptions) {
     if (
@@ -277,6 +279,7 @@ class ViewerController implements Viewer {
     this.controlsEnabled = options.controls !== false;
     this.elements = createElements(container);
     this.elements.controlsSlot.hidden = !this.controlsEnabled;
+    this.installPlaybackGuards();
     this.ready = this.initialize();
     void this.ready.catch(() => undefined);
   }
@@ -424,6 +427,7 @@ class ViewerController implements Viewer {
     if (this.destroyed) return;
     this.destroyed = true;
     this.stopLoop();
+    this.uninstallPlaybackGuards();
     this.unsubscribeTransport?.();
     this.unsubscribeTransport = null;
     this.transport?.destroy();
@@ -437,6 +441,42 @@ class ViewerController implements Viewer {
     this.controls = null;
     this.events.clear();
     this.elements.host.remove();
+  }
+
+  private installPlaybackGuards(): void {
+    if (typeof document !== "undefined") {
+      this.visibilityListener = () => {
+        if (document.visibilityState === "hidden") {
+          this.pauseIfPlaying();
+        }
+      };
+      document.addEventListener("visibilitychange", this.visibilityListener);
+    }
+    if (typeof IntersectionObserver !== "undefined") {
+      this.intersectionObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.target === this.elements.host && !entry.isIntersecting) {
+            this.pauseIfPlaying();
+            break;
+          }
+        }
+      });
+      this.intersectionObserver.observe(this.elements.host);
+    }
+  }
+
+  private uninstallPlaybackGuards(): void {
+    if (this.visibilityListener && typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.visibilityListener);
+    }
+    this.visibilityListener = null;
+    this.intersectionObserver?.disconnect();
+    this.intersectionObserver = null;
+  }
+
+  private pauseIfPlaying(): void {
+    if (this.destroyed || this.transport?.state !== "playing") return;
+    this.pause();
   }
 
   private async initialize(): Promise<void> {
@@ -764,6 +804,7 @@ class ViewerController implements Viewer {
 
   private cleanupPartialInitialization(): void {
     this.stopLoop();
+    this.uninstallPlaybackGuards();
     this.unsubscribeTransport?.();
     this.unsubscribeTransport = null;
     this.transport?.destroy();

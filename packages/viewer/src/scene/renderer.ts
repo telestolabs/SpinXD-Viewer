@@ -856,6 +856,7 @@ class ThreeSceneRenderer implements SceneRenderer {
     this.materials.length = 0;
     this.flowRows.length = 0;
     this.webgl.dispose();
+    this.webgl.forceContextLoss();
   }
 
   private assertNotDestroyed(): void {

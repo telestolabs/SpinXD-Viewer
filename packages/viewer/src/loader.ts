@@ -33,6 +33,9 @@ const timelineFromRecord = (record: Record<string, unknown>): Timeline => {
 
 const timelineFromText = (text: string): Timeline => {
   const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  if (source.trim().length === 0) {
+    throw new Error("Invalid chart data: chart data is empty");
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(source) as unknown;
@@ -82,7 +85,10 @@ const isInlineJson = (value: string): boolean => {
 
 export const loadChart = async (input: ViewerChartInput): Promise<Timeline> => {
   if (typeof input === "string") {
-    return isInlineJson(input) ? timelineFromText(input) : timelineFromUrl(input);
+    if (input.trim().length === 0 || isInlineJson(input)) {
+      return timelineFromText(input);
+    }
+    return timelineFromUrl(input);
   }
   if (typeof URL !== "undefined" && input instanceof URL) {
     return timelineFromUrl(input.href);
