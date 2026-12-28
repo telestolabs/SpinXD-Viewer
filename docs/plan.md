@@ -127,7 +127,7 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 
 #### 11. Standalone site and demo
 
-- **Outcome:** static Vite and TypeScript site with local file selection or drag-and-drop, URL loading, a playable original demo with recorded provenance and responsive layout, plus a host-neutral relative-base static build. Public deployment is deferred while the repository is private; the build is ready for a self-hosted static host later.
+- **Outcome:** static Vite and TypeScript site with local file selection or drag-and-drop, URL loading, a playable original demo with recorded provenance and responsive layout, plus a host-neutral relative-base static build. Public deployment is deferred until the site redesign and hosting target are ready; the build is ready for a self-hosted static host later.
 - **Done when:** chart, audio and art stay in the browser, the demo plays without uploads, local file/drag-drop and URL loading work, the static build is host-neutral and browser tests cover the site flows.
 - **Depends on:** chunk 10.
 - **Size:** M.
