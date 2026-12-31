@@ -14,7 +14,7 @@ The browser bundle is self-contained: it includes Three.js and the chart package
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@telestolabs/spinxd-viewer@0.1.2/dist/browser/spinxd-viewer.js"
+  src="https://cdn.jsdelivr.net/npm/@telestolabs/spinxd-viewer@0.2.0/dist/browser/spinxd-viewer.js"
 ></script>
 
 <spinxd-viewer
