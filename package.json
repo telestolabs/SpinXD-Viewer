@@ -10,18 +10,17 @@
   },
   "workspaces": [
     "packages/chart",
-    "packages/viewer",
-    "apps/site"
+    "packages/viewer"
   ],
   "scripts": {
-    "build": "npm run build -w @telestolabs/spinxd-chart && npm run build -w @telestolabs/spinxd-viewer && npm run build -w spinxd-site",
-    "typecheck": "npm run build -w @telestolabs/spinxd-chart && npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json",
+    "build": "npm run build -w @telestolabs/spinxd-chart && npm run build -w @telestolabs/spinxd-viewer",
+    "typecheck": "npm run build -w @telestolabs/spinxd-chart && npm run typecheck --workspaces --if-present && tsc --noEmit -p tests/harness/tsconfig.json && tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run build -w @telestolabs/spinxd-chart && npm run test --workspaces --if-present",
     "test:e2e": "playwright test",
-    "dev": "npm run dev -w spinxd-site",
+    "dev": "vite --config tests/harness/vite.config.ts",
     "test:pack": "node scripts/smoke-pack.mjs"
   },
   "devDependencies": {

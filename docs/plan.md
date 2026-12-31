@@ -8,13 +8,13 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 - **Tooling:** Node 24 LTS, npm workspaces, a single `package-lock.json`, `tsc` for package output, Vite for the browser test harness and release bundle, Vitest, Playwright, ESLint, Prettier and GitHub Actions. TypeScript stays on the latest 6.0.x until `typescript-eslint` supports 7.
 - **Viewer:** Three.js behind an internal renderer boundary, Web Audio API for playback, and vanilla DOM with Shadow DOM for the built-in controls and custom element.
 - **Chart package:** pure TypeScript with zero runtime dependencies and no DOM, Node built-in or rendering APIs. It reads SRTB format 0, legacy absent-format and format 2 files, and writes modern format 2 (`binaryNotes`).
-- **Site:** the public SpinXD hub at `https://spinxd.telestolabs.com` lives in the separate `telestolabs.com` website repository and uses that app's Next.js/Tailwind stack. This repository keeps no standalone site app; the legacy `apps/site` is pending removal.
+- **Site:** the public SpinXD hub at `https://spinxd.telestolabs.com` lives in the separate `telestolabs.com` website repository and uses that app's Next.js/Tailwind stack. This repository keeps no standalone site app; shared demo assets live in `examples/demo` and the browser test harness in `tests/harness`.
 - **Release:** ESM npm packages plus a self-contained browser-ready ESM bundle, with tag-triggered draft releases following docs/release.md.
 - **Runtime targets:** current evergreen browsers for the viewer, Node 24 LTS and npm for tooling, and a runtime-neutral chart package. Wider package-manager and runtime smoke tests are added on demand.
 
 ## Status
 
-Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps. Chunk 15, the Orbit player UI redesign from issue #1, is done; fullscreen and auto-hiding chrome stay post-MVP. The standalone site from chunk 11 is retired: the public hub demo belongs to the separate `telestolabs.com` website repository, and this repository is cleaning up `apps/site` into `examples/demo` and `tests/harness` (D3, D24).
+Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps. Chunk 15, the Orbit player UI redesign from issue #1, is done; fullscreen and auto-hiding chrome stay post-MVP. The standalone site from chunk 11 is retired: the public hub demo belongs to the separate `telestolabs.com` website repository, and this repository has moved shared demo assets to `examples/demo` and the browser test harness to `tests/harness` and removed `apps/site` (D3, D24).
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Chunks run in order by default. Chunks 1 to 4b form the chart core that SpinXD G
 
 #### 1. Workspace scaffold
 
-- **Outcome:** npm workspaces with `packages/chart`, `packages/viewer` and `apps/site`, strict shared TypeScript config, Vite, Vitest, a Playwright smoke test, ESLint and Prettier, and a GitHub Actions workflow.
+- **Outcome:** npm workspaces with `packages/chart` and `packages/viewer`, strict shared TypeScript config, Vite, Vitest, a Playwright smoke test, ESLint and Prettier, and a GitHub Actions workflow.
 - **Done when:** a clean checkout passes `npm install`, build, unit tests, browser smoke test and lint with the committed lockfile.
 - **Depends on:** nothing.
 - **Size:** S.
@@ -132,7 +132,7 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 - **Done when:** chart, audio and art stay in the browser, the demo plays without uploads, local file/drag-drop and URL loading work, the static build is host-neutral and browser tests cover the site flows.
 - **Depends on:** chunk 10.
 - **Size:** M.
-- **Superseded:** the public hub now lives in the `telestolabs.com` website repository (D3, D24); this repository keeps the demo assets and browser test harness, and removes `apps/site` in cleanup.
+- **Superseded:** the public hub now lives in the `telestolabs.com` website repository (D3, D24); this repository keeps demo assets in `examples/demo` and the browser test harness in `tests/harness`, and has removed `apps/site`.
 
 #### 12. Custom element
 

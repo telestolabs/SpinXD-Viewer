@@ -87,7 +87,7 @@ npm run build
 npm run dev
 ```
 
-`npm run dev` currently serves the legacy `apps/site` demo and browser test harness until cleanup moves it to `tests/harness`. The public hub site is developed in the `telestolabs.com` website repository. To try the zero-build examples, serve the repository root with any static server (for example `python3 -m http.server 8000`) and open `/examples/plain.html` or `/examples/javascript.html`.
+`npm run dev` serves the local browser test harness at `/harness.html` and `/viewer.html` from `tests/harness`. The public hub site is developed in the `telestolabs.com` website repository. To try the zero-build examples, serve the repository root with any static server (for example `python3 -m http.server 8000`) and open `/examples/plain.html` or `/examples/javascript.html`.
 
 ## Usage 🎮
 
@@ -158,11 +158,11 @@ After `npm install && npm run build`, serve the repository root and open:
 - [`examples/plain.html`](examples/plain.html) - `<spinxd-viewer>` custom element with URL attributes and built-in controls.
 - [`examples/javascript.html`](examples/javascript.html) - JavaScript API using `createViewer` from the browser bundle.
 
-The public SpinXD hub (`spinxd.telestolabs.com`, built in the separate `telestolabs.com` website repository) will provide the playable **Nebula Runner** demo (Hard, Expert and RemiXD active difficulties), local `.srtb` chart and audio picker or drag-and-drop, CORS-enabled URL loading and responsive layouts, plus Generator links later. Until the `apps/site` cleanup lands, `npm run dev` still serves the local legacy demo and harness.
+The public SpinXD hub (`spinxd.telestolabs.com`, built in the separate `telestolabs.com` website repository) will provide the playable **Nebula Runner** demo (Hard, Expert and RemiXD active difficulties), local `.srtb` chart and audio picker or drag-and-drop, CORS-enabled URL loading and responsive layouts, plus Generator links later. Shared original CC0 demo assets live in `examples/demo`, and `npm run dev` serves the test harness at `/harness.html` and `/viewer.html`.
 
 ## Development 🧪
 
-Requires Node 24 LTS and npm. The workspace contains `packages/chart` (`@telestolabs/spinxd-chart`) and `packages/viewer` (`@telestolabs/spinxd-viewer`). The legacy `apps/site` workspace is being retired; the public hub lives in the `telestolabs.com` website repository.
+Requires Node 24 LTS and npm. The workspace contains `packages/chart` (`@telestolabs/spinxd-chart`) and `packages/viewer` (`@telestolabs/spinxd-viewer`). Shared demo assets live in `examples/demo` and the browser test harness in `tests/harness`; the public hub lives in the `telestolabs.com` website repository.
 
 ```bash
 npm install

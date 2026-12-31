@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "./",
+  root: import.meta.dirname,
   server: {
     allowedHosts: ["clank", "localhost", "127.0.0.1"],
   },
