@@ -56,3 +56,21 @@ export const supportsAudioPlayback = async (page: Page): Promise<boolean> => {
   audioPlaybackByBrowser.set(browser, probe);
   return probe;
 };
+
+export const chooseViewerOption = async (
+  page: Page,
+  triggerTestId: string,
+  value: string,
+): Promise<void> => {
+  const menuTestId = `${triggerTestId}-menu`;
+  await page.getByTestId(triggerTestId).click();
+  await page.getByTestId(menuTestId).locator(`[data-value="${value}"]`).click();
+};
+
+export const viewerOptionLabels = async (page: Page, triggerTestId: string): Promise<string[]> => {
+  const menuTestId = `${triggerTestId}-menu`;
+  await page.getByTestId(triggerTestId).click();
+  const labels = await page.getByTestId(menuTestId).getByRole("option").allTextContents();
+  await page.keyboard.press("Escape");
+  return labels;
+};

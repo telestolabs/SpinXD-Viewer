@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { supportsAudioPlayback } from "./support";
+import { supportsAudioPlayback, viewerOptionLabels } from "./support";
 
 interface ViewerElement extends HTMLElement {
   chart?: unknown;
@@ -136,7 +136,7 @@ test("plain HTML example loads URLs and plays with built-in controls", async ({ 
   const play = page.getByTestId("viewer-play");
   await expect(play).toBeVisible();
   await expect(play).toHaveText("Play");
-  const options = await page.getByTestId("viewer-difficulty").locator("option").allTextContents();
+  const options = await viewerOptionLabels(page, "viewer-difficulty");
   expect(options).toEqual(["Hard", "Expert", "RemiXD"]);
   if (audioAvailable) {
     await play.click();
@@ -162,7 +162,7 @@ test("JavaScript API example loads with the built browser bundle", async ({ page
   );
   await expect(page.getByTestId("viewer-controls")).toBeVisible();
   await expect(page.getByTestId("viewer-canvas")).toBeVisible();
-  const options = await page.getByTestId("viewer-difficulty").locator("option").allTextContents();
+  const options = await viewerOptionLabels(page, "viewer-difficulty");
   expect(options).toEqual(["Hard", "Expert", "RemiXD"]);
   expect(errors).toEqual([]);
 });

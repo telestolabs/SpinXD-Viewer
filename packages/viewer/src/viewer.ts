@@ -1,7 +1,9 @@
 import type { Timeline } from "@telestolabs/spinxd-chart";
 
+import { BRAND_BASE_STYLES, SPIN_FAN_MARKUP } from "./brand.js";
 import {
   createViewerControls,
+  formatViewerTime,
   type ViewerControls,
   type ViewerControlsCallbacks,
   type ViewerControlsState,
@@ -21,22 +23,35 @@ import type {
   ViewerOptions,
 } from "./viewer-types.js";
 
-const VIEWER_BASE_STYLES = `
+const VIEWER_BASE_STYLES = `${BRAND_BASE_STYLES}
 :host {
   display: block;
   width: 100%;
   height: 100%;
   min-height: 240px;
 }
+.spinxd-root,
+.spinxd-root *,
+.spinxd-root *::before,
+.spinxd-root *::after {
+  box-sizing: border-box;
+}
+.spinxd-root [hidden] {
+  display: none !important;
+}
 .spinxd-root {
+  container-type: inline-size;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #050813;
-  color: #e5ecff;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  border: 1px solid rgba(247, 245, 252, 0.14);
+  border-radius: 28px;
+  background: var(--sx-color-ink-900, #090b14);
+  color: var(--sx-color-cloud-100, #f7f5fc);
+  font-family: var(--sx-font-body, sans-serif);
+  color-scheme: dark;
 }
 .spinxd-stage {
   position: relative;
@@ -52,7 +67,7 @@ const VIEWER_BASE_STYLES = `
   outline: none;
 }
 .spinxd-canvas:focus-visible {
-  outline: 2px solid #79f7d2;
+  outline: 2px solid var(--sx-color-blue-500, #2f9dff);
   outline-offset: -2px;
 }
 .spinxd-controls-slot {
@@ -61,29 +76,264 @@ const VIEWER_BASE_STYLES = `
 .spinxd-controls-slot[hidden] {
   display: none;
 }
+.spinxd-track-card {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(260px, calc(100% - 28px));
+  padding: 9px 11px 8px;
+  border: 1px solid rgba(247, 245, 252, 0.14);
+  border-radius: 16px;
+  background: rgba(9, 11, 20, 0.84);
+  color: var(--sx-color-cloud-100, #f7f5fc);
+  pointer-events: none;
+}
+.spinxd-track-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.spinxd-track-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sx-color-cloud-100, #f7f5fc);
+  font-size: 13px;
+  font-weight: 700;
+  font-stretch: 106%;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spinxd-track-duration {
+  flex: none;
+  color: var(--sx-color-slate-300, #a6abc4);
+  font: 500 9.5px/1 var(--sx-font-mono, monospace);
+  letter-spacing: 0.03em;
+}
+.spinxd-track-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  min-width: 0;
+  color: var(--sx-color-slate-300, #a6abc4);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+.spinxd-track-artist,
+.spinxd-track-mapper {
+  overflow-wrap: anywhere;
+}
 .spinxd-status,
 .spinxd-error {
   position: absolute;
   inset: 0;
+  background: var(--sx-color-ink-900, #090b14);
+}
+.spinxd-status {
+  z-index: 4;
   display: grid;
   place-items: center;
   padding: 24px;
-  text-align: center;
-  font-size: 0.95rem;
+  color: var(--sx-color-cloud-100, #f7f5fc);
 }
-.spinxd-status {
-  background: rgba(5, 8, 19, 0.72);
-  color: #93a7d8;
-  pointer-events: none;
+.spinxd-status-stack {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.spinxd-loader-fan {
+  width: 52px;
+  height: 52px;
+  animation: spinxd-spin 2.8s linear infinite;
+}
+.spinxd-status-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.spinxd-status-sub {
+  margin: 0;
+  color: var(--sx-color-slate-300, #a6abc4);
+  font: 500 10px/1 var(--sx-font-mono, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.spinxd-status-bar {
+  position: relative;
+  width: 128px;
+  height: 4px;
+  margin-top: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sx-color-ink-700, #1a1f33);
+}
+.spinxd-status-bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  border-radius: 999px;
+  background: var(--sx-color-blue-500, #2f9dff);
+  animation: spinxd-slide 1.4s ease-in-out infinite;
 }
 .spinxd-error {
-  z-index: 2;
-  background: rgba(5, 8, 19, 0.92);
-  color: #ffb3c1;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
 }
-.spinxd-status[hidden],
-.spinxd-error[hidden] {
-  display: none;
+.spinxd-error-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 420px);
+  margin: auto;
+  padding: 22px 24px;
+  border: 1px solid rgba(247, 245, 252, 0.15);
+  border-radius: 24px;
+  background: var(--sx-color-ink-800, #121628);
+  color: var(--sx-color-cloud-100, #f7f5fc);
+  text-align: left;
+}
+.spinxd-error-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 2px;
+  border-radius: 12px;
+  background: var(--sx-color-ink-700, #1a1f33);
+  color: var(--sx-color-cloud-100, #f7f5fc);
+  font: 600 15px/1 var(--sx-font-mono, monospace);
+}
+.spinxd-error-kicker {
+  margin: 0;
+  color: var(--sx-color-slate-300, #a6abc4);
+  font: 600 9px/1 var(--sx-font-mono, monospace);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.spinxd-error-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  font-stretch: 108%;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.spinxd-error-message {
+  margin: 2px 0 0;
+  color: var(--sx-color-cloud-100, #f7f5fc);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.spinxd-error-hint {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(247, 245, 252, 0.15);
+  color: var(--sx-color-slate-300, #a6abc4);
+  font-size: 12px;
+  line-height: 1.45;
+}
+@keyframes spinxd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes spinxd-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+@container (max-width: 559px) {
+  .spinxd-track-card {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
+    grid-template-areas:
+      "title duration"
+      "artist mapper";
+    gap: 2px 12px;
+    max-width: none;
+    padding: 8px 10px 7px;
+    border-radius: 14px;
+  }
+  .spinxd-track-head,
+  .spinxd-track-meta {
+    display: contents;
+  }
+  .spinxd-track-title {
+    grid-area: title;
+    font-size: 12px;
+  }
+  .spinxd-track-duration {
+    grid-area: duration;
+    justify-self: end;
+  }
+  .spinxd-track-artist {
+    grid-area: artist;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spinxd-track-mapper {
+    grid-area: mapper;
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 10px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spinxd-status,
+  .spinxd-error {
+    padding: 16px;
+  }
+  .spinxd-loader-fan {
+    width: 46px;
+    height: 46px;
+  }
+  .spinxd-error-card {
+    padding: 18px;
+    border-radius: 20px;
+  }
+  .spinxd-error-title {
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinxd-loader-fan,
+  .spinxd-status-bar span {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .spinxd-root *,
+  .spinxd-root *::before,
+  .spinxd-root *::after {
+    transition-duration: 0.001ms !important;
+  }
 }
 `;
 
@@ -183,7 +433,13 @@ interface ViewerElements {
   canvas: HTMLCanvasElement;
   status: HTMLDivElement;
   error: HTMLDivElement;
+  errorMessage: HTMLParagraphElement;
   controlsSlot: HTMLDivElement;
+  trackCard: HTMLDivElement;
+  trackTitle: HTMLSpanElement;
+  trackArtist: HTMLSpanElement;
+  trackMapper: HTMLSpanElement;
+  trackDuration: HTMLSpanElement;
 }
 
 const createElements = (container: HTMLElement): ViewerElements => {
@@ -194,21 +450,76 @@ const createElements = (container: HTMLElement): ViewerElements => {
 <div class="spinxd-root" data-testid="viewer-root">
   <div class="spinxd-stage" data-testid="viewer-stage">
     <canvas class="spinxd-canvas" data-testid="viewer-canvas" aria-label="3D chart preview"></canvas>
-    <div class="spinxd-status" data-testid="viewer-status" role="status">Loading chart and audio...</div>
-    <div class="spinxd-error" data-testid="viewer-error" role="alert" hidden></div>
+    <div class="spinxd-track-card" data-testid="viewer-track-card" hidden>
+      <div class="spinxd-track-head">
+        <span class="spinxd-track-title" data-testid="viewer-track-title"></span>
+        <span class="spinxd-track-duration" data-testid="viewer-track-duration">0:00</span>
+      </div>
+      <div class="spinxd-track-meta">
+        <span class="spinxd-track-artist" data-testid="viewer-track-artist"></span>
+        <span class="spinxd-track-mapper" data-testid="viewer-track-mapper" hidden></span>
+      </div>
+    </div>
+    <div class="spinxd-status" data-testid="viewer-status" role="status">
+      <div class="spinxd-status-stack">
+        <svg class="spinxd-loader-fan" viewBox="0 0 64 64" aria-hidden="true">${SPIN_FAN_MARKUP}</svg>
+        <p class="spinxd-status-title">Loading chart and audio...</p>
+        <p class="spinxd-status-sub">Preparing 3D preview</p>
+        <div class="spinxd-status-bar" aria-hidden="true"><span></span></div>
+      </div>
+    </div>
+    <div class="spinxd-error" data-testid="viewer-error" role="alert" hidden>
+      <div class="spinxd-error-card">
+        <div class="spinxd-error-icon" aria-hidden="true">!</div>
+        <p class="spinxd-error-kicker">Preview unavailable</p>
+        <h2 class="spinxd-error-title">Could not load this preview</h2>
+        <p class="spinxd-error-message" data-testid="viewer-error-message"></p>
+        <p class="spinxd-error-hint">Check the chart and audio files, then try again.</p>
+      </div>
+    </div>
   </div>
   <div class="spinxd-controls-slot"></div>
 </div>`;
   const canvas = shadow.querySelector<HTMLCanvasElement>(".spinxd-canvas");
   const status = shadow.querySelector<HTMLDivElement>(".spinxd-status");
   const error = shadow.querySelector<HTMLDivElement>(".spinxd-error");
+  const errorMessage = shadow.querySelector<HTMLParagraphElement>(".spinxd-error-message");
   const controlsSlot = shadow.querySelector<HTMLDivElement>(".spinxd-controls-slot");
-  if (!canvas || !status || !error || !controlsSlot) {
+  const trackCard = shadow.querySelector<HTMLDivElement>(".spinxd-track-card");
+  const trackTitle = shadow.querySelector<HTMLSpanElement>(".spinxd-track-title");
+  const trackArtist = shadow.querySelector<HTMLSpanElement>(".spinxd-track-artist");
+  const trackMapper = shadow.querySelector<HTMLSpanElement>(".spinxd-track-mapper");
+  const trackDuration = shadow.querySelector<HTMLSpanElement>(".spinxd-track-duration");
+  if (
+    !canvas ||
+    !status ||
+    !error ||
+    !errorMessage ||
+    !controlsSlot ||
+    !trackCard ||
+    !trackTitle ||
+    !trackArtist ||
+    !trackMapper ||
+    !trackDuration
+  ) {
     throw new Error("Could not create viewer elements");
   }
   canvas.tabIndex = 0;
   container.appendChild(host);
-  return { host, shadow, canvas, status, error, controlsSlot };
+  return {
+    host,
+    shadow,
+    canvas,
+    status,
+    error,
+    errorMessage,
+    controlsSlot,
+    trackCard,
+    trackTitle,
+    trackArtist,
+    trackMapper,
+    trackDuration,
+  };
 };
 
 const validateOptions = (options: ViewerOptions): void => {
@@ -514,6 +825,7 @@ class ViewerController implements Viewer {
       this.lastTime = 0;
       this.elements.status.hidden = true;
       this.elements.error.hidden = true;
+      this.populateTrackMetadata(timeline, transport.duration);
       this.elements.host.dataset.state = "ready";
       this.mountControls();
       this.syncControls();
@@ -792,14 +1104,35 @@ class ViewerController implements Viewer {
     this.events.emit({ type: "error", error });
   }
 
+  private populateTrackMetadata(timeline: Timeline, duration: number): void {
+    const metadata = timeline.metadata;
+    const title = metadata.title.trim() || "Untitled chart";
+    const artist = metadata.artist.trim();
+    const featArtists = metadata.featArtists.trim();
+    const charter = metadata.charter.trim();
+    const artistLabel = artist
+      ? featArtists
+        ? `${artist} feat. ${featArtists}`
+        : artist
+      : "Unknown artist";
+    this.elements.trackTitle.textContent = title;
+    this.elements.trackTitle.title = title;
+    this.elements.trackArtist.textContent = artistLabel;
+    this.elements.trackArtist.title = artistLabel;
+    this.elements.trackMapper.textContent = charter ? `Mapped by ${charter}` : "";
+    this.elements.trackMapper.hidden = charter.length === 0;
+    this.elements.trackDuration.textContent = formatViewerTime(duration);
+    this.elements.trackCard.hidden = false;
+  }
+
   private showError(error: Error): void {
+    this.elements.errorMessage.textContent = error.message;
     this.elements.error.hidden = false;
-    this.elements.error.textContent = error.message;
   }
 
   private clearError(): void {
+    this.elements.errorMessage.textContent = "";
     this.elements.error.hidden = true;
-    this.elements.error.textContent = "";
   }
 
   private cleanupPartialInitialization(): void {

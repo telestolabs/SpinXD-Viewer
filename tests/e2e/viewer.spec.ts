@@ -2,7 +2,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { supportsAudioPlayback } from "./support";
+import { chooseViewerOption, supportsAudioPlayback, viewerOptionLabels } from "./support";
 
 interface DifficultyInfo {
   slot: number;
@@ -99,7 +99,7 @@ test("viewer API page loads active difficulties and built-in controls", async ({
   expect(difficulties.map((entry) => entry.label)).toEqual(["Hard", "Expert", "XD", "RemiXD"]);
   expect(difficulties.map((entry) => entry.slot)).toEqual([2, 3, 4, 5]);
 
-  const options = await page.getByTestId("viewer-difficulty").locator("option").allTextContents();
+  const options = await viewerOptionLabels(page, "viewer-difficulty");
   expect(options).toEqual(["Hard", "Expert", "XD", "RemiXD"]);
   await expect(page.getByTestId("viewer-play")).toHaveText("Play");
   await expect(page.getByTestId("viewer-current-time")).toHaveText("0:00");
@@ -127,7 +127,7 @@ test("hiding controls leaves the full viewer height for the canvas", async ({ pa
   const canvasBox = await page.getByTestId("viewer-canvas").boundingBox();
   const mountBox = await page.getByTestId("viewer-mount").boundingBox();
   expect(canvasBox?.height ?? 0).toBeGreaterThan(300);
-  expect(Math.abs((mountBox?.height ?? 0) - (canvasBox?.height ?? 0))).toBeLessThan(4);
+  expect(Math.abs((mountBox?.height ?? 0) - (canvasBox?.height ?? 0))).toBeLessThanOrEqual(4);
 });
 
 test("beat hold frame draws both green rails", async ({ page }) => {
@@ -193,7 +193,7 @@ test("built-in controls drive playback, seek, speed, volume and mute", async ({ 
   expect((await stateOf(page)).time).toBeCloseTo(12.5, 1);
   await expect(page.getByTestId("viewer-current-time")).toHaveText("0:12");
 
-  await page.getByTestId("viewer-speed").selectOption("1.5");
+  await chooseViewerOption(page, "viewer-speed", "1.5");
   expect((await stateOf(page)).rate).toBe(1.5);
 
   await setRangeValue(page, "viewer-volume", "0.35");
@@ -201,10 +201,11 @@ test("built-in controls drive playback, seek, speed, volume and mute", async ({ 
 
   await page.getByTestId("viewer-mute").click();
   expect(await page.evaluate(() => window.spinxdViewer?.muted)).toBe(true);
-  await expect(page.getByTestId("viewer-mute")).toHaveText("Unmute");
+  await expect(page.getByTestId("viewer-mute")).toHaveAttribute("aria-label", "Unmute");
   await expect(page.getByTestId("viewer-mute")).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("viewer-mute").click();
   expect(await page.evaluate(() => window.spinxdViewer?.muted)).toBe(false);
+  await expect(page.getByTestId("viewer-mute")).toHaveAttribute("aria-label", "Mute");
 
   await page.getByTestId("viewer-restart").click();
   await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
@@ -339,16 +340,18 @@ test("difficulty switching keeps time and playback while hiding inactive slots",
   expect(afterApi.difficulty?.label).toBe("Expert");
   expect(afterApi.time).toBeGreaterThanOrEqual(before.time - 0.01);
   expect(afterApi.time).toBeLessThan(before.time + 0.8);
-  await expect(page.getByTestId("viewer-difficulty")).toHaveValue("3");
+  await expect(page.getByTestId("viewer-difficulty")).toHaveAttribute("data-value", "3");
 
   const selected = await page.evaluate(() => {
-    const control = document
-      .querySelector(".spinxd-viewer")
-      ?.shadowRoot?.querySelector<HTMLSelectElement>('[data-testid="viewer-difficulty"]');
-    if (!control) throw new Error("difficulty select missing");
+    const root = document.querySelector(".spinxd-viewer")?.shadowRoot;
+    const trigger = root?.querySelector<HTMLButtonElement>('[data-testid="viewer-difficulty"]');
+    const option = root?.querySelector<HTMLButtonElement>(
+      '[data-testid="viewer-difficulty-menu"] [data-value="5"]',
+    );
+    if (!trigger || !option) throw new Error("difficulty control missing");
     const before = window.spinxdViewer?.currentTime ?? 0;
-    control.value = "5";
-    control.dispatchEvent(new Event("change", { bubbles: true }));
+    trigger.click();
+    option.click();
     return {
       before,
       after: window.spinxdViewer?.currentTime ?? 0,
@@ -360,7 +363,7 @@ test("difficulty switching keeps time and playback while hiding inactive slots",
   expect(selected.difficulty?.label).toBe("RemiXD");
   expect(selected.before).toBeGreaterThanOrEqual(afterApi.time - 0.01);
   expect(selected.after).toBeLessThan(selected.before + 0.5);
-  await expect(page.getByTestId("viewer-difficulty")).toHaveValue("5");
+  await expect(page.getByTestId("viewer-difficulty")).toHaveAttribute("data-value", "5");
 
   const inactiveError = await page.evaluate(() => {
     try {

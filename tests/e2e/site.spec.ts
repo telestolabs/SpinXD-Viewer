@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { supportsAudioPlayback } from "./support";
+import { chooseViewerOption, supportsAudioPlayback } from "./support";
 
 declare global {
   interface Window {
@@ -47,7 +47,7 @@ test("site loads the original demo with metadata, difficulties and controls", as
   await expect(pills).toHaveText(["Hard · 12", "Expert · 22", "RemiXD · 32"]);
   await expect(pills.nth(0)).toHaveClass(/is-active/);
 
-  await page.getByTestId("viewer-difficulty").selectOption("5");
+  await chooseViewerOption(page, "viewer-difficulty", "5");
   await expect(page.getByTestId("source-status")).toHaveText("Ready · RemiXD");
   await expect(pills.nth(2)).toHaveClass(/is-active/);
   await expect(pills.nth(0)).not.toHaveClass(/is-active/);

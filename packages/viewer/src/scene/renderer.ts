@@ -48,6 +48,7 @@ import {
   SCENE_LAYOUT,
   approachLocalZAt,
   calculateViewport,
+  cameraFovForAspect,
   highwayCurveY,
   noteBehindTravelTime,
   type SceneViewport,
@@ -868,7 +869,9 @@ class ThreeSceneRenderer implements SceneRenderer {
   private applyViewport(): void {
     this.webgl.setPixelRatio(this.viewport.pixelRatio);
     this.webgl.setSize(this.viewport.cssWidth, this.viewport.cssHeight, false);
-    this.camera.aspect = this.viewport.cssWidth / this.viewport.cssHeight;
+    const aspect = this.viewport.cssWidth / this.viewport.cssHeight;
+    this.camera.aspect = aspect;
+    this.camera.fov = cameraFovForAspect(aspect);
     this.camera.updateProjectionMatrix();
   }
 

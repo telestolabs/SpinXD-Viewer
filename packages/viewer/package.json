@@ -48,7 +48,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build --config vite.config.ts",
+    "build": "vite build --mode lib && tsc -p tsconfig.build.json --emitDeclarationOnly && vite build --mode browser",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -58,6 +58,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@telestolabs/brand": "github:telestolabs/brand#v0.1.0",
     "@types/three": "^0.188.0",
     "vite": "^8.4.4"
   }
