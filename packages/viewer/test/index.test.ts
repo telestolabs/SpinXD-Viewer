@@ -4,8 +4,11 @@ import {
   BRAND_BASE_STYLES,
   BRAND_FONTS_CSS,
   BRAND_TOKENS_CSS,
+  SPIN_FAN_MARKUP,
   SPIN_FAN_SVG,
+  SPIN_SPARK_MARKUP,
   SPIN_SPARK_SVG,
+  SPIN_TURN_MARKUP,
   SPIN_TURN_SVG,
 } from "../src/brand";
 import { TIMELINE_SCHEMA_VERSION, VIEWER_PACKAGE_NAME } from "../src/index";
@@ -36,5 +39,10 @@ describe("viewer package scaffold", () => {
     expect(SPIN_FAN_SVG).toContain("<svg");
     expect(SPIN_TURN_SVG).toContain("currentColor");
     expect(SPIN_SPARK_SVG).toContain("currentColor");
+    expect(SPIN_FAN_MARKUP).not.toContain("<svg");
+    expect(SPIN_FAN_MARKUP).not.toContain("<title");
+    expect(SPIN_TURN_MARKUP).toContain("currentColor");
+    expect(SPIN_TURN_MARKUP).not.toContain("<svg");
+    expect(SPIN_SPARK_MARKUP).not.toContain("<title");
   });
 });

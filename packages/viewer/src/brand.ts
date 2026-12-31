@@ -16,9 +16,19 @@ const inlineBrandFonts = (css: string): string =>
     .replaceAll('url("./fonts/archivo-var.woff2")', `url("${archivoFont}")`)
     .replaceAll('url("./fonts/geist-mono-var.woff2")', `url("${geistMonoFont}")`);
 
+const shapeMarkup = (svg: string): string =>
+  svg
+    .replace(/<title[^>]*>[\s\S]*?<\/title>/g, "")
+    .replace(/^[\s\S]*?<svg[^>]*>/, "")
+    .replace(/<\/svg>\s*$/, "")
+    .trim();
+
 export const BRAND_TOKENS_CSS = scopeBrandTokens(tokensCss);
 export const BRAND_FONTS_CSS = inlineBrandFonts(fontsCss);
 export const BRAND_BASE_STYLES = `${BRAND_FONTS_CSS}\n${BRAND_TOKENS_CSS}`;
 export const SPIN_FAN_SVG = spinFanSvg;
 export const SPIN_TURN_SVG = spinTurnSvg;
 export const SPIN_SPARK_SVG = spinSparkSvg;
+export const SPIN_FAN_MARKUP = shapeMarkup(spinFanSvg);
+export const SPIN_TURN_MARKUP = shapeMarkup(spinTurnSvg);
+export const SPIN_SPARK_MARKUP = shapeMarkup(spinSparkSvg);
