@@ -129,7 +129,7 @@ The browser bundle exports the same API, so a no-build page can also do:
 - **`chart`** (required): parsed Timeline, raw SRTB JSON text or bytes, SRTB object, `File`/`Blob`, `URL` or URL string. Strings starting with `{` or `[` are parsed as inline chart data; other strings are fetched as URLs.
 - **`audio`** (required): `File`/`Blob`, `ArrayBuffer` or typed-array bytes, `URL` or URL string, decoded through Web Audio.
 - **`difficulty`**: active slot number or case-insensitive label. Inactive slots are never listed or accepted.
-- **`controls`**: built-in Shadow DOM footer controls, enabled by default. Set `false` to hide them and drive the API yourself.
+- **`controls`**: built-in Shadow DOM footer controls, enabled by default. Set `false` to hide them and drive the API yourself. The track metadata card still appears once the viewer is ready because it is part of the stage chrome, not the transport controls.
 - **`playbackRate` / `volume` / `muted`**: initial playback settings.
 
 Controller members:
@@ -145,7 +145,7 @@ Behaviour notes:
 - `seek()` preserves play/pause state. `setTime()` pauses active playback and renders the supplied time, which suits editor timelines.
 - Switching difficulty keeps the current playback time and play/pause state, and updates the notes without reloading audio.
 - Playback pauses when the page becomes hidden or the viewer is scrolled out of the viewport. It does not auto-resume.
-- Built-in controls support play/pause (Replay after ending), restart, timeline scrubbing, speed, volume, mute, difficulty selection, Space to play/pause and Left/Right arrows to seek by 5 seconds.
+- Built-in controls use the Orbit chrome: play/pause (Replay after ending), restart, timeline scrubbing, custom accessible speed and difficulty listboxes, a vertical volume popover on desktop, inline volume on narrow layouts, and Space/Left/Right keyboard shortcuts. A track metadata card from the Timeline (title, artists, charter when present and duration) appears whenever ready, including with `controls: false`.
 - Importing `@telestolabs/spinxd-viewer` is safe in Node and SSR; DOM, WebGL and Web Audio are only touched inside `createViewer`. The browser bundle is intended for the browser.
 
 ## Errors and limits

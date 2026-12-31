@@ -12,7 +12,7 @@ Load a `.srtb` chart and its audio, preview every active difficulty, and embed t
 - Audio-synced 3D gameplay-style preview of the highway, wheel and notes.
 - All default note types: matches, taps, beats, beat holds and releases, holds, sliders, spins and scratches.
 - Switch between active difficulties mid-playback without losing your place.
-- Built-in Shadow DOM controls: play and pause, restart, timeline scrubber, speed, volume, mute, difficulty selector and keyboard shortcuts.
+- Built-in Orbit Shadow DOM controls: play and pause, restart, timeline scrubber, custom speed and difficulty listboxes, volume and mute, responsive layouts, keyboard shortcuts and a Timeline metadata card.
 - A `<spinxd-viewer>` custom element with URL attributes, property inputs and DOM events.
 - A `createViewer` JavaScript API with host-driven time (`setTime`), volume, playback rate and difficulty control.
 - A self-contained browser ESM bundle with Three.js and the chart package included.

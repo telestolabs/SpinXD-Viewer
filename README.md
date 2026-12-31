@@ -14,7 +14,7 @@ Loving this open-source project? Leaving a ⭐ on the repository would be much a
 - Load a `.srtb` chart and its audio from files, blobs or URLs.
 - Preview every active difficulty in the chart and switch between them at any time, including mid-playback, without losing your place.
 - Readable 3D gameplay-style view close to the game's default look, with an original animated backdrop.
-- Built-in player controls: play and pause, restart, timeline scrubber, speed, volume, mute, difficulty selector, keyboard shortcuts and touch-friendly targets.
+- Built-in Orbit player chrome: play and pause, restart, timeline scrubber, custom speed and difficulty selectors, volume and mute, a Timeline metadata card, keyboard shortcuts, responsive layouts and touch-friendly targets.
 - A `<spinxd-viewer>` custom element for plain HTML pages, with URL attributes, property inputs and DOM events.
 - A JavaScript API (`createViewer`) for hosts that want to use their own UI, including host-driven `setTime` updates.
 - A self-contained browser ESM bundle for CDN or no-build embedding.
@@ -134,7 +134,7 @@ viewer.on("ended", () => console.log("finished"));
 viewer.destroy();
 ```
 
-`createViewer` is synchronous and returns a controller with a `ready` promise. `seek` preserves the current play/pause state, `setTime` is for host-driven preview and does not start playback, and difficulty switching keeps the current time. Built-in controls appear in Shadow DOM by default and include play/pause, restart, scrubber with times, speed, volume, mute, a difficulty selector when more than one active difficulty exists, and Space/Left/Right keyboard shortcuts.
+`createViewer` is synchronous and returns a controller with a `ready` promise. `seek` preserves the current play/pause state, `setTime` is for host-driven preview and does not start playback, and difficulty switching keeps the current time. Built-in controls appear in Shadow DOM by default with play/pause, restart, scrubber with times, custom speed and difficulty listboxes, volume and mute, and Space/Left/Right keyboard shortcuts. The Timeline metadata card shows whenever ready even with `controls: false`.
 
 ### Chart package
 
