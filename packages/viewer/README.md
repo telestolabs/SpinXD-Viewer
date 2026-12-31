@@ -69,7 +69,7 @@ Import `@telestolabs/spinxd-viewer/element` in your own bundle to register `<spi
 ## Documentation 📚
 
 - [Embedding guide](https://github.com/telestolabs/SpinXD-Viewer/blob/main/docs/embedding.md) - full API, custom element attributes, properties and events
-- [README](https://github.com/telestolabs/SpinXD-Viewer#readme) - examples, local site and development
+- [README](https://github.com/telestolabs/SpinXD-Viewer#readme) - examples, test harness and development
 - [Timeline contract](https://github.com/telestolabs/SpinXD-Viewer/blob/main/docs/timeline.md) and [SRTB format](https://github.com/telestolabs/SpinXD-Viewer/blob/main/docs/srtb-format.md)
 - [Repository and issues](https://github.com/telestolabs/SpinXD-Viewer)
 - [Chart package](https://www.npmjs.com/package/@telestolabs/spinxd-chart)

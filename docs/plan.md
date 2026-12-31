@@ -5,16 +5,16 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 ## Stack at a glance
 
 - **Language and modules:** strict TypeScript, ESM-only packages with standard `exports` and generated type declarations.
-- **Tooling:** Node 24 LTS, npm workspaces, a single `package-lock.json`, `tsc` for package output, Vite for the site and release bundle, Vitest, Playwright, ESLint, Prettier and GitHub Actions. TypeScript stays on the latest 6.0.x until `typescript-eslint` supports 7.
+- **Tooling:** Node 24 LTS, npm workspaces, a single `package-lock.json`, `tsc` for package output, Vite for the browser test harness and release bundle, Vitest, Playwright, ESLint, Prettier and GitHub Actions. TypeScript stays on the latest 6.0.x until `typescript-eslint` supports 7.
 - **Viewer:** Three.js behind an internal renderer boundary, Web Audio API for playback, and vanilla DOM with Shadow DOM for the built-in controls and custom element.
 - **Chart package:** pure TypeScript with zero runtime dependencies and no DOM, Node built-in or rendering APIs. It reads SRTB format 0, legacy absent-format and format 2 files, and writes modern format 2 (`binaryNotes`).
-- **Site:** static Vite and TypeScript app with no backend and no UI framework. Hosting is decided in the site chunk.
+- **Site:** the public SpinXD hub at `https://spinxd.telestolabs.com` lives in the separate `telestolabs.com` website repository and uses that app's Next.js/Tailwind stack. This repository keeps no standalone site app; the legacy `apps/site` is pending removal.
 - **Release:** ESM npm packages plus a self-contained browser-ready ESM bundle, with tag-triggered draft releases following docs/release.md.
 - **Runtime targets:** current evergreen browsers for the viewer, Node 24 LTS and npm for tooling, and a runtime-neutral chart package. Wider package-manager and runtime smoke tests are added on demand.
 
 ## Status
 
-Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps. Chunk 15, the Orbit player UI redesign from issue #1, is done; fullscreen and auto-hiding chrome stay post-MVP.
+Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps. Chunk 15, the Orbit player UI redesign from issue #1, is done; fullscreen and auto-hiding chrome stay post-MVP. The standalone site from chunk 11 is retired: the public hub demo belongs to the separate `telestolabs.com` website repository, and this repository is cleaning up `apps/site` into `examples/demo` and `tests/harness` (D3, D24).
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, emb
 | 8 | Advanced notes | Done (2026-12-24) |
 | 9 | Default-look and readability pass | Done (2026-12-25) |
 | 10 | Public API and built-in controls | Done (2026-12-25) |
-| 11 | Standalone site and demo | Done (2026-12-25, local-first) |
+| 11 | Standalone site and demo | Done (2026-12-25, local-first); superseded by hub |
 | 12 | Custom element | Done (2026-12-27) |
 | 13 | Hardening and cross-browser pass | Done (2026-12-27) |
 | 14 | Packaging and 0.1.0 release | Done (2026-12-27) |
@@ -132,6 +132,7 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 - **Done when:** chart, audio and art stay in the browser, the demo plays without uploads, local file/drag-drop and URL loading work, the static build is host-neutral and browser tests cover the site flows.
 - **Depends on:** chunk 10.
 - **Size:** M.
+- **Superseded:** the public hub now lives in the `telestolabs.com` website repository (D3, D24); this repository keeps the demo assets and browser test harness, and removes `apps/site` in cleanup.
 
 #### 12. Custom element
 
@@ -169,7 +170,7 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 
 - **Chart core proven:** chunks 2 to 4b are done. `docs/timeline.md` and `docs/srtb-format.md` are written, real charts convert to a Timeline, all difficulty slots are preserved, format 2 files write and round-trip without semantic loss, the writer's output reads back, timing tests pass, and the packed chart package installs in a fresh project. Generator can consume the package from here.
 - **Playable engine:** chunks 5 to 9 are done. The development harness plays and scrubs real charts in sync with audio across every default note type.
-- **Embeddable MVP:** chunks 10 to 12 are done. The standalone site, JavaScript API and plain HTML custom element all work from the same engine, including mid-playback difficulty switching and seeking.
+- **Embeddable MVP:** chunks 10 to 12 are done. The hub demo, JavaScript API and plain HTML custom element all work from the same engine, including mid-playback difficulty switching and seeking.
 - **Release:** chunks 13 and 14 are done. All MVP acceptance criteria pass, the packages install cleanly from tarballs, and the 0.1.0 release is ready to tag and publish.
 
 ## Definition of done for every chunk
@@ -198,7 +199,7 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 Not commitments and not ordered strictly.
 
 - Full preservation of legacy or unknown SRTB fields in the writer, beyond the semantic round trip in chunk 4b.
-- iframe embed route on the standalone site.
+- iframe embed route on the SpinXD hub site.
 - Zip and game-backup loading as a convenience input.
 - Customisable highways, wheel, note styles, skins and unlockable themes.
 - Modchart support such as Chroma and dynamic track speed.

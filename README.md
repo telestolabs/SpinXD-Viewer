@@ -20,7 +20,7 @@ Loving this open-source project? Leaving a ⭐ on the repository would be much a
 - A self-contained browser ESM bundle for CDN or no-build embedding.
 - A reusable chart package that reads format 0, legacy and format 2 `.srtb` files, validates the shared Timeline model and writes modern format 2 `.srtb` files.
 - Accept an already-parsed Timeline from editors and tools, so unsaved charts can be previewed live.
-- A local-first standalone site and demo with original CC0 assets, local file picker and drag-and-drop, URL loading and responsive layout.
+- A public SpinXD hub (`spinxd.telestolabs.com`, built in the separate `telestolabs.com` website repository) planned as the home for the playable Nebula Runner demo, local `.srtb` and audio picker, drag-and-drop, URL loading and responsive desktop and mobile layouts.
 
 ## What it is not 🚫
 
@@ -87,7 +87,7 @@ npm run build
 npm run dev
 ```
 
-`npm run dev` serves the local-first standalone site from `apps/site`. To try the zero-build examples, serve the repository root with any static server (for example `python3 -m http.server 8000`) and open `/examples/plain.html` or `/examples/javascript.html`.
+`npm run dev` currently serves the legacy `apps/site` demo and browser test harness until cleanup moves it to `tests/harness`. The public hub site is developed in the `telestolabs.com` website repository. To try the zero-build examples, serve the repository root with any static server (for example `python3 -m http.server 8000`) and open `/examples/plain.html` or `/examples/javascript.html`.
 
 ## Usage 🎮
 
@@ -158,11 +158,11 @@ After `npm install && npm run build`, serve the repository root and open:
 - [`examples/plain.html`](examples/plain.html) - `<spinxd-viewer>` custom element with URL attributes and built-in controls.
 - [`examples/javascript.html`](examples/javascript.html) - JavaScript API using `createViewer` from the browser bundle.
 
-The standalone site at `npm run dev` loads the original **Nebula Runner** demo with Hard, Expert and RemiXD active difficulties, and lets you open your own `.srtb` chart plus audio by file picker or drag-and-drop, or load them from CORS-enabled URLs.
+The public SpinXD hub (`spinxd.telestolabs.com`, built in the separate `telestolabs.com` website repository) will provide the playable **Nebula Runner** demo (Hard, Expert and RemiXD active difficulties), local `.srtb` chart and audio picker or drag-and-drop, CORS-enabled URL loading and responsive layouts, plus Generator links later. Until the `apps/site` cleanup lands, `npm run dev` still serves the local legacy demo and harness.
 
 ## Development 🧪
 
-Requires Node 24 LTS and npm. The workspace contains `packages/chart` (`@telestolabs/spinxd-chart`), `packages/viewer` (`@telestolabs/spinxd-viewer`) and `apps/site` (`spinxd-site`).
+Requires Node 24 LTS and npm. The workspace contains `packages/chart` (`@telestolabs/spinxd-chart`) and `packages/viewer` (`@telestolabs/spinxd-viewer`). The legacy `apps/site` workspace is being retired; the public hub lives in the `telestolabs.com` website repository.
 
 ```bash
 npm install

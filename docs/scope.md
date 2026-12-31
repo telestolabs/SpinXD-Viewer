@@ -65,7 +65,7 @@ The first usable release is an embeddable preview player. It plays a chart in sy
 
 - One installable viewer package that brings its own rendering dependency and styles.
 - A framework-agnostic JavaScript API and a `<spinxd-viewer>` custom element with a separate registration entry.
-- A standalone demo/site that opens local chart and audio files, keeps them on device and plays a preview without uploading anything.
+- A public SpinXD hub (owned by the separate `telestolabs.com` website repository) whose Viewer demo opens local chart and audio files, keeps them on device and plays a preview without uploading anything, with future Generator links alongside.
 - ESM builds for bundlers and a browser-ready ESM build usable from a CDN.
 - Package documentation with a plain HTML example and a JavaScript example.
 
@@ -97,7 +97,7 @@ The MVP is done when all of these are true:
 6. Every default note type renders correctly, and dense sections, holds and long beat bars remain readable in the default-style view.
 7. A chart with multiple active difficulties, including a RemiXD-style entry, lists only its active slots and hides any inactive slot; switching mid-playback keeps the same playback time, updates the notes, timing and rating, and leaves no stale notes.
 8. The built-in controls cover play and pause, restart, the timeline scrubber, speed, volume and mute, difficulty selection and keyboard shortcuts, the player shows Timeline metadata whenever ready including with `controls: false`, and the API exposes the same playback capabilities.
-9. The standalone demo opens local files entirely in the browser, matches the embedded viewer's behaviour, and its demo assets are original or CC0 with provenance recorded.
+9. The SpinXD hub demo opens local files entirely in the browser, matches the embedded viewer's behaviour, and its demo assets are original or CC0 with provenance recorded.
 10. Destroying the viewer or reloading a chart releases audio and rendering resources, with no leaked loops or stale visual state.
 11. No game art, fonts, audio, logos, chart data or other proprietary assets ship with the repository, packages or public demo.
 
@@ -120,7 +120,7 @@ The MVP is done when all of these are true:
 These are possible follow-ups, not commitments. Each should be picked up only when it supports the core embedding use case.
 
 - Full legacy and unknown-field preservation in the SRTB writer beyond the semantic round trip.
-- iframe embed route on the standalone site.
+- iframe embed route on the SpinXD hub site.
 - Zip and game-backup loading as a convenience input.
 - Customisable highway, wheel and note styles, skins and unlockable themes.
 - Modchart support, either built in or as an extension package.
@@ -138,4 +138,4 @@ The [delivery plan](plan.md) breaks the MVP into small chunks with finish lines,
 
 ## Open questions
 
-Package names, API signatures, Timeline fields, supported legacy chart cases, default difficulty, demo asset choice, hosting and other unsettled details are tracked in [decisions.md](decisions.md). None of them change the MVP boundary above.
+Package names, API signatures, Timeline fields, supported legacy chart cases, default difficulty, demo asset choice and other unsettled details are tracked in [decisions.md](decisions.md). None of them change the MVP boundary above.
