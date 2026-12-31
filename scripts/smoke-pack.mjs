@@ -189,6 +189,7 @@ try {
     "dist/browser.js",
     "dist/browser.d.ts",
     "dist/browser/spinxd-viewer.js",
+    "dist/THIRD-PARTY-NOTICES.md",
   ]);
 
   const plainDir = join(tempDir, "plain");

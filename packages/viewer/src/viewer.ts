@@ -1,5 +1,6 @@
 import type { Timeline } from "@telestolabs/spinxd-chart";
 
+import { BRAND_BASE_STYLES } from "./brand.js";
 import {
   createViewerControls,
   type ViewerControls,
@@ -21,7 +22,7 @@ import type {
   ViewerOptions,
 } from "./viewer-types.js";
 
-const VIEWER_BASE_STYLES = `
+const VIEWER_BASE_STYLES = `${BRAND_BASE_STYLES}
 :host {
   display: block;
   width: 100%;
