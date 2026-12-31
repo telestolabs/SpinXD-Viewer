@@ -40,7 +40,7 @@ Tooling choices:
 
 - **Node 24 LTS and npm** for development, scripts and CI. npm workspaces link local packages automatically when an ordinary semver range matches the workspace version. There is no `workspace:` protocol and no second lockfile.
 - **Strict TypeScript** with ESM-only output, standard `exports` maps and generated declarations. No CommonJS build for the MVP.
-- **`tsc`** emits ESM packages and declarations for `packages/*`. **Vite** builds the site, runs the development harness and produces the self-contained browser bundle at `packages/viewer/dist/browser/spinxd-viewer.js`. **Vitest** shares Vite's transform pipeline for fast unit tests in Node.
+- **`tsc`** emits ESM packages and declarations for `packages/chart` and declarations for `packages/viewer`. **Vite** builds the viewer ESM library entries, produces the self-contained browser bundle at `packages/viewer/dist/browser/spinxd-viewer.js`, builds the site, runs the development harness and inlines pinned brand assets. **Vitest** shares Vite's transform pipeline for fast unit tests in Node.
 - **Playwright** drives real Chromium, Firefox and WebKit for rendering, audio, controls, custom element and embedding checks.
 - **ESLint and Prettier** for static checks and formatting.
 - **GitHub Actions** runs install from the lockfile, build, typecheck, lint, formatting, unit tests, browser tests on Chromium, Firefox and WebKit, and packed package smoke tests. The tag-triggered release workflow verifies tag/package versions, repeats the checks, packs both npm tarballs, writes checksums and creates a draft GitHub release. Public deployment is deferred until a self-hosted static target is chosen.
@@ -71,6 +71,7 @@ Generator consumes the chart package as a packed npm tarball or the published 0.
   - Browser entry (`./browser`): self-contained ESM browser bundle exposing the API and registering the custom element for no-build or CDN use.
 - Built-in controls and the custom element use vanilla DOM, Shadow DOM and CSS custom properties. CSS variables are internal in the MVP, not a public theming contract.
 - Ships its own styles and rendering code. A host should not need a separate CSS file or Three.js installation.
+- Consumes the pinned `@telestolabs/brand` package at build time for Orbit tokens, fonts and spin shapes, inlining them into the viewer outputs and shipping font licence notices. Brand runtime assets are never copied into this repository, and the brand repository does not own player UI.
 - Does not depend on a UI framework and has no knowledge of Generator or any particular host site.
 - Never touches the DOM at module load time, so server-side rendering can import it safely and mount it only in the browser.
 
@@ -197,15 +198,20 @@ viewer.destroy();
 - Methods called before `ready` resolve throw `Viewer is not ready yet`; methods called after `destroy` throw a destroyed error. Destroying stops animation frames and audio, releases GPU/audio resources, clears listeners and removes the viewer root.
 - Events are `ready`, `timeupdate`, `play`, `pause`, `ended`, `seek`, `ratechange`, `volumechange`, `difficultychange` and `error`. `on` returns an unsubscribe function; `off` removes a listener.
 - `difficulty` selection accepts an active slot number or a case-insensitive label. Inactive slots are never listed or accepted. Switching keeps the current time and play/pause state, swaps the scene difficulty without reloading and emits `difficultychange`.
-- `controls: false` hides the controls footer for hosts using their own UI, leaving the scene stage full height. Host-driven time uses `setTime`, which pauses active playback, seeks and renders without starting internal playback.
+- `controls: false` hides the controls footer for hosts using their own UI, leaving the scene stage full height. The track metadata card remains visible once ready because it is separate from the transport chrome. Host-driven time uses `setTime`, which pauses active playback, seeks and renders without starting internal playback.
 - Importing the package is safe on a server: DOM, WebGL and Web Audio are only touched inside `createViewer`.
 
 ### Built-in controls
 
-- Mounted in the viewer's Shadow DOM underneath the scene stage, enabled by default and hidden with `controls: false`, so the hit line and wheel are never covered by the footer.
+- Mounted in the viewer's Shadow DOM underneath the scene stage, enabled by default and hidden with `controls: false`, so the hit line and wheel are never covered by the footer. The Orbit shell uses the pinned brand tokens, Archivo and Geist Mono, with flat chrome surfaces and inlined font faces.
 - Controls cover Play/Pause (Replay after ending), Restart, timeline scrubber with current and total time, playback speed, volume, mute and a difficulty selector shown only when more than one active difficulty exists.
-- Keyboard shortcuts: Space toggles play/pause; Left/Right arrows seek by 5 seconds when focus is not inside a control.
-- Touch-friendly targets (at least 40px), responsive wrapping on narrow viewports, focus-visible outlines and `role="status"`/`role="alert"` loading and error states.
+- Play/Pause/Replay is a fixed-width pill with a fixed label slot so changing state never shifts the footer. Speed and difficulty are custom listbox buttons with arrow, Home, End, Enter, Space, Escape and Tab handling instead of native selects. Desktop volume uses a hover/focus vertical popover with a percentage readout; tablet and phone layouts show an inline horizontal volume slider.
+- Layout is driven by container queries on the viewer root: a single row from 740px, two rows from 560px, three phone rows below 560px, an icon-only Play pill below 350px and a stacked fallback below 280px. Difficulty is capped at 104px and controls are ordered as transport, timeline, volume, speed and difficulty.
+- Keyboard shortcuts: Space toggles play/pause; Left/Right arrows seek by 5 seconds when focus is not inside a control; listbox navigation is scoped to the open menu.
+- Interaction targets are at least 44px, focus-visible rings use the brand focus treatment and `prefers-reduced-motion` disables transitions, popover motion and the loading fan spin.
+- Loading and error remain full-stage overlays with `role="status"` and `role="alert"`; the error card is compact and scroll-safe in short hosts. The persistent stage status chip and Ended bubble are removed; ended state is shown by the Replay control.
+- The track metadata card is rendered from Timeline metadata once ready: title, artist with featured artists when present, `Mapped by` plus charter when present, and audio duration. It stays visible for both `controls: true` and `controls: false`, and in paused, playing and ended states. Below 560px it spans the stage width with title and artist left and duration and mapper right-aligned; from 560px it is a compact top-left card. It is hidden only while loading or when the viewer has no ready metadata.
+- Portrait stages use aspect-aware camera framing so the highway and outer lanes remain readable without changing note timing or lane geometry.
 
 ### Custom element
 
@@ -223,13 +229,13 @@ viewer.destroy();
 - Observed attributes are `chart-src`, `audio-src` and `difficulty`. URL attributes cover URL or inline chart inputs; a numeric difficulty attribute is treated as a slot number and other values as labels. Set the `chart` and `audio` properties for `File`, `Blob`, bytes, URL or Timeline input, and the `difficulty` property for a slot number or label string.
 - Changing `chart` or `audio` tears down the current controller and mounts a fresh one through `createViewer`; changing `difficulty` before ready remounts with the new option and after ready calls `setDifficulty`. Removing the element from the DOM destroys its controller. The element has no renderer or timing code of its own.
 - Each viewer event is re-dispatched on the element as a non-bubbling `CustomEvent` with the viewer event payload as `detail`: `ready`, `timeupdate`, `play`, `pause`, `ended`, `seek`, `ratechange`, `volumechange`, `difficultychange` and `error`.
-- The element host defaults to `display: block`, full width/height and a `240px` minimum height through its shadow stylesheet; hosts can size it with normal CSS. Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, and a difficulty selector listing every active difficulty in the chart when there is more than one.
+- The element host defaults to `display: block`, full width/height and a `240px` minimum height through its shadow stylesheet; hosts can size it with normal CSS. Built-in controls include play and pause, restart, a timeline scrubber with current and total time, playback speed, volume and mute, a difficulty selector listing every active difficulty in the chart when there is more than one, and the always-visible track metadata card once ready.
 - `examples/plain.html` and `examples/javascript.html` are zero-build embed examples using the built browser bundle and the original demo assets; run `npm install`, `npm run build` and serve the repository root. Full usage guidance lives in [embedding.md](embedding.md).
 
 ### Packaging and release
 
 - Public packages are `@telestolabs/spinxd-chart` and `@telestolabs/spinxd-viewer` at matching versions (0.1.0 for the first release), published under the free `@telestolabs` npm organisation with public access.
-- Each package keeps `dist/` plus declarations in its tarball; the viewer also ships the self-contained browser ESM bundle at `dist/browser/spinxd-viewer.js` with its source map.
+- Each package keeps `dist/` plus declarations in its tarball; the viewer also ships the self-contained browser ESM bundle at `dist/browser/spinxd-viewer.js` with its source map. Brand tokens, fonts and spin shapes are inlined at build time, `@telestolabs/brand` stays a build dependency pinned to its release tag, and the viewer package carries the OFL font notices for the inlined files.
 - `npm run test:pack` packs both packages and tests them in fresh plain HTML/JavaScript and Vite projects, including SSR-safe root and element imports, declarations, both browser examples and a Vite build.
 - Pushing a `v*` tag triggers `.github/workflows/release.yml`, which verifies the tag matches both package versions, runs the full checks, creates both npm tarballs plus `spinxd-viewer-<version>.js` and `SHA256SUMS`, and opens a draft GitHub release for review. Publishing that GitHub release triggers `.github/workflows/publish.yml`, which publishes both packages through npm Trusted Publishing (OIDC, no stored token) in chart-then-viewer order and supports manual dispatch; already-published versions are skipped. Release titles, notes, artifact rules and npm publishing rules are in [release.md](release.md).
 

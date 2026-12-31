@@ -14,7 +14,7 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 ## Status
 
-Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps.
+Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps. Chunk 15, the Orbit player UI redesign from issue #1, is in progress on the feature branch; fullscreen and auto-hiding chrome stay post-MVP.
 
 | # | Chunk | Status |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, emb
 | 12 | Custom element | Done (2026-12-27) |
 | 13 | Hardening and cross-browser pass | Done (2026-12-27) |
 | 14 | Packaging and 0.1.0 release | Done (2026-12-27) |
+| 15 | Player UI redesign (Orbit) | In progress |
 
 ## Chunks
 
@@ -155,6 +156,15 @@ This chunk needs to land early because Generator's chart-core chunks 2 to 4 depe
 - **Depends on:** chunk 13.
 - **Size:** S/M.
 
+### Phase 6: Post-release player UI
+
+#### 15. Player UI redesign (Orbit)
+
+- **Outcome:** the built-in player in `packages/viewer` uses the locked Orbit identity from pinned `@telestolabs/brand` `v0.1.0` assets inlined at build time with font licence notices. It includes custom accessible speed and difficulty listboxes, a fixed-width Play/Pause/Replay pill, a desktop vertical volume popover with inline tablet and phone volume, container-query layouts, a Timeline metadata card shown regardless of controls state, redesigned loading and error states without a status chip or ended bubble, and aspect-aware portrait camera framing. Public API, events and custom element behaviour remain intact.
+- **Done when:** issue #1 acceptance criteria pass; the player states, custom controls, metadata card, touch/keyboard/reduced-motion behaviour and responsive layouts from 320px through desktop are covered in Chromium, Firefox and WebKit; tarball smoke tests pass with inlined brand assets; and docs reflect the new chrome. Fullscreen and auto-hiding chrome remain deferred.
+- **Depends on:** chunk 14.
+- **Size:** M/L.
+
 ## Gates
 
 - **Chart core proven:** chunks 2 to 4b are done. `docs/timeline.md` and `docs/srtb-format.md` are written, real charts convert to a Timeline, all difficulty slots are preserved, format 2 files write and round-trip without semantic loss, the writer's output reads back, timing tests pass, and the packed chart package installs in a fresh project. Generator can consume the package from here.
@@ -192,7 +202,7 @@ Not commitments and not ordered strictly.
 - Zip and game-backup loading as a convenience input.
 - Customisable highways, wheel, note styles, skins and unlockable themes.
 - Modchart support such as Chroma and dynamic track speed.
-- Player extras: A-B or section looping, waveform seek bar, fullscreen, camera modes and hitsounds.
+- Player extras: A-B or section looping, waveform seek bar, fullscreen, auto-hiding player chrome, camera modes and hitsounds.
 - Hosted chart links, such as opening a chart from a community library URL.
 - Framework wrappers if the custom element proves awkward for popular frameworks.
 - Multiple audio clips and clip transitions.

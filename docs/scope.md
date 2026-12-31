@@ -53,9 +53,10 @@ The first usable release is an embeddable preview player. It plays a chart in sy
 - Playback speed selection.
 - Volume and mute controls.
 - Difficulty selector covering every active difficulty in the chart.
+- Track metadata from the Timeline shown in the player whenever ready: title, artists, charter when available and duration, independent of the controls setting and playback state.
 - Basic keyboard shortcuts, such as Space for play or pause and arrow keys for seeking.
 - Clear loading, error and ended states, with replay or seeking available after the chart ends.
-- Built-in controls enabled by default, with touch-friendly targets.
+- Built-in controls enabled by default, with touch-friendly targets and responsive layouts through phone and desktop widths.
 - The ability to hide built-in controls with `controls: false` and drive playback through the JavaScript API, which covers the same capabilities.
 - Host-driven time updates so an editor can keep the preview in step with its own transport.
 - Clean pause, destroy, reload and difficulty-switch behaviour, with no leaked audio, animation loops, GPU resources or stale visual state.
@@ -95,7 +96,7 @@ The MVP is done when all of these are true:
 5. A chart with BPM and signature changes stays in sync with its audio across playback, seeking, speed changes and difficulty switching.
 6. Every default note type renders correctly, and dense sections, holds and long beat bars remain readable in the default-style view.
 7. A chart with multiple active difficulties, including a RemiXD-style entry, lists only its active slots and hides any inactive slot; switching mid-playback keeps the same playback time, updates the notes, timing and rating, and leaves no stale notes.
-8. The built-in controls cover play and pause, restart, the timeline scrubber, speed, volume and mute, difficulty selection and keyboard shortcuts, and the API exposes the same capabilities.
+8. The built-in controls cover play and pause, restart, the timeline scrubber, speed, volume and mute, difficulty selection and keyboard shortcuts, the player shows Timeline metadata whenever ready including with `controls: false`, and the API exposes the same playback capabilities.
 9. The standalone demo opens local files entirely in the browser, matches the embedded viewer's behaviour, and its demo assets are original or CC0 with provenance recorded.
 10. Destroying the viewer or reloading a chart releases audio and rendering resources, with no leaked loops or stale visual state.
 11. No game art, fonts, audio, logos, chart data or other proprietary assets ship with the repository, packages or public demo.
@@ -137,4 +138,4 @@ The [delivery plan](plan.md) breaks the MVP into small chunks with finish lines,
 
 ## Open questions
 
-Package names, API signatures, Timeline fields, supported legacy chart cases, default difficulty, control layout, demo asset choice, hosting and other unsettled details are tracked in [decisions.md](decisions.md). None of them change the MVP boundary above.
+Package names, API signatures, Timeline fields, supported legacy chart cases, default difficulty, demo asset choice, hosting and other unsettled details are tracked in [decisions.md](decisions.md). None of them change the MVP boundary above.
