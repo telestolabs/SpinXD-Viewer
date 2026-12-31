@@ -21,6 +21,7 @@ SpinXD Viewer is an open-source, embeddable 3D previewer for Spin Rhythm XD char
 - Public repo and fixtures: only synthetic, original or permissively licensed test and demo content. No game assets, official chart data, game soundtrack or third-party SpinShare charts, audio or art. Downloaded charts are untrusted data and stay local for testing only.
 - Do not touch the game install except read-only.
 - Keep public files free of personal information, secrets and local machine paths.
+- Brand assets live in `telestolabs/brand`; consume the pinned `@telestolabs/brand` package rather than copying or hand-maintaining brand files here.
 - Code comments: lowercase, no punctuation, max 10 words, only where needed.
 - Never commit or push unless the user asks.
 - Before finishing a chunk: run build, typecheck, lint, format check, unit tests and relevant browser tests; update docs/plan.md status and other docs when contracts or decisions change.
