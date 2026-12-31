@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readSrtb, validateTimeline, writeSrtb } from "../packages/chart/dist/index.js";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
-const outputDir = join(rootDir, "apps/site/public/demo");
+const outputDir = join(rootDir, "examples/demo");
 mkdirSync(outputDir, { recursive: true });
 
 const DURATION = 20;
@@ -529,7 +529,7 @@ const makeTimeline = () => ({
     artist: "SpinXD Viewer Contributors",
     featArtists: "",
     charter: "SpinXD Viewer",
-    description: "Original synthetic demo chart for the SpinXD Viewer standalone site.",
+    description: "Original synthetic demo chart for SpinXD Viewer.",
     trackLabel: "Demo",
     spotifyLink: "",
     appleMusicLink: "",

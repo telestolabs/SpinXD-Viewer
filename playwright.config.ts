@@ -28,8 +28,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build -w @telestolabs/spinxd-chart && npm run build -w @telestolabs/spinxd-viewer && npm run dev -w spinxd-site -- --host 127.0.0.1 --port ${port}`,
-    url: baseURL,
+    command: `npm run build -w @telestolabs/spinxd-chart && npm run build -w @telestolabs/spinxd-viewer && npm run dev -- --host 127.0.0.1 --port ${port}`,
+    url: `${baseURL}/harness.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

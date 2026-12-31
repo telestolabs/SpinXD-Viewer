@@ -173,8 +173,8 @@ test("properties accept File, Blob and Timeline inputs with events", async ({ pa
   await page.goto(`${baseURL}/examples/plain.html`);
 
   const fromFile = await page.evaluate(async () => {
-    const chartResponse = await fetch("/apps/site/public/demo/nebula-runner.srtb");
-    const audioResponse = await fetch("/apps/site/public/demo/nebula-runner.wav");
+    const chartResponse = await fetch("/examples/demo/nebula-runner.srtb");
+    const audioResponse = await fetch("/examples/demo/nebula-runner.wav");
     const chartText = await chartResponse.text();
     const audioBlob = await audioResponse.blob();
 
@@ -227,7 +227,7 @@ test("properties accept File, Blob and Timeline inputs with events", async ({ pa
       "/packages/chart/test/fixtures/timeline/six-difficulties-remixd.timeline.json",
     );
     const timeline = (await response.json()) as unknown;
-    const audioBlob = await (await fetch("/apps/site/public/demo/nebula-runner.wav")).blob();
+    const audioBlob = await (await fetch("/examples/demo/nebula-runner.wav")).blob();
 
     const element = document.createElement("spinxd-viewer") as ViewerElement;
     element.style.width = "640px";
@@ -297,8 +297,8 @@ test("difficulty changes, event forwarding and registration helper work", async 
     const module = (await import(elementEntry)) as unknown as ElementModule;
     const registered = module.registerViewerElement("custom-preview");
     const custom = document.createElement("custom-preview");
-    custom.setAttribute("chart-src", "/apps/site/public/demo/nebula-runner.srtb");
-    custom.setAttribute("audio-src", "/apps/site/public/demo/nebula-runner.wav");
+    custom.setAttribute("chart-src", "/examples/demo/nebula-runner.srtb");
+    custom.setAttribute("audio-src", "/examples/demo/nebula-runner.wav");
     const customReady = new Promise<void>((resolveReady, rejectReady) => {
       custom.addEventListener("ready", () => resolveReady());
       custom.addEventListener("error", (event: Event) =>
@@ -342,8 +342,8 @@ test("malformed element input shows a clear error and recovers on reload", async
   const result = await page.evaluate(async () => {
     const element = document.querySelector<ViewerElement>("spinxd-viewer");
     if (!element) throw new Error("example element missing");
-    const chartText = await (await fetch("/apps/site/public/demo/nebula-runner.srtb")).text();
-    const audioBlob = await (await fetch("/apps/site/public/demo/nebula-runner.wav")).blob();
+    const chartText = await (await fetch("/examples/demo/nebula-runner.srtb")).text();
+    const audioBlob = await (await fetch("/examples/demo/nebula-runner.wav")).blob();
     const nextEvent = (type: string) =>
       new Promise<Event>((resolve) => element.addEventListener(type, resolve, { once: true }));
 

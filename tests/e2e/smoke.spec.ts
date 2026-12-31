@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("site loads the workspace viewer package", async ({ page }) => {
+test("harness loads the workspace viewer package", async ({ page }) => {
   await page.goto("/harness.html");
 
   await expect(page.getByRole("heading", { name: "SpinXD Viewer" })).toBeVisible();

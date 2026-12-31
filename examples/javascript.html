@@ -59,8 +59,8 @@
       import { createViewer } from "../node_modules/@telestolabs/spinxd-viewer/dist/browser/spinxd-viewer.js";
 
       const viewer = createViewer(document.querySelector("#preview"), {
-        chart: "../apps/site/public/demo/nebula-runner.srtb",
-        audio: "../apps/site/public/demo/nebula-runner.wav",
+        chart: "./demo/nebula-runner.srtb",
+        audio: "./demo/nebula-runner.wav",
         difficulty: "expert",
       });
       viewer.ready.catch(() => undefined);

@@ -194,21 +194,13 @@ try {
 
   const plainDir = join(tempDir, "plain");
   mkdirSync(join(plainDir, "examples"), { recursive: true });
-  mkdirSync(join(plainDir, "apps/site/public/demo"), { recursive: true });
   writeFileSync(
     join(plainDir, "package.json"),
     JSON.stringify({ name: "spinxd-viewer-plain-smoke", private: true, type: "module" }),
   );
   cpSync(join(root, "examples/plain.html"), join(plainDir, "examples/plain.html"));
   cpSync(join(root, "examples/javascript.html"), join(plainDir, "examples/javascript.html"));
-  cpSync(
-    join(root, "apps/site/public/demo/nebula-runner.srtb"),
-    join(plainDir, "apps/site/public/demo/nebula-runner.srtb"),
-  );
-  cpSync(
-    join(root, "apps/site/public/demo/nebula-runner.wav"),
-    join(plainDir, "apps/site/public/demo/nebula-runner.wav"),
-  );
+  cpSync(join(root, "examples/demo"), join(plainDir, "examples/demo"), { recursive: true });
   cpSync(
     join(root, "packages/chart/test/fixtures/srtb/format2-all-notes.srtb"),
     join(plainDir, "sample.srtb"),
