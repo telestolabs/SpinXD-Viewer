@@ -4,6 +4,7 @@ import {
   SCENE_LAYOUT,
   approachLocalZAt,
   calculateViewport,
+  cameraFovForAspect,
   highwayCurveY,
   laneCenterX,
   noteApproachSpeed,
@@ -51,6 +52,24 @@ describe("scene layout", () => {
     expect(() => calculateViewport(800, 450, Number.NaN)).toThrow(RangeError);
     expect(() => calculateViewport(800, 450, 0)).toThrow(RangeError);
     expect(() => calculateViewport(800, 450, 1, 0.5)).toThrow(RangeError);
+  });
+
+  it("keeps the base camera for wide stages and widens FOV on portrait stages", () => {
+    expect(cameraFovForAspect(16 / 9)).toBeCloseTo(SCENE_LAYOUT.cameraFov, 9);
+    expect(cameraFovForAspect(16 / 10)).toBeCloseTo(SCENE_LAYOUT.cameraFov, 9);
+    expect(cameraFovForAspect(4 / 3)).toBeCloseTo(SCENE_LAYOUT.cameraFov, 9);
+    expect(cameraFovForAspect(1)).toBeGreaterThan(SCENE_LAYOUT.cameraFov);
+    expect(cameraFovForAspect(4 / 5)).toBeGreaterThan(cameraFovForAspect(1));
+    expect(cameraFovForAspect(9 / 16)).toBeGreaterThan(cameraFovForAspect(4 / 5));
+    expect(cameraFovForAspect(4 / 5)).toBeLessThan(SCENE_LAYOUT.cameraMaxFov);
+    expect(cameraFovForAspect(9 / 16)).toBeLessThanOrEqual(SCENE_LAYOUT.cameraMaxFov);
+    expect(cameraFovForAspect(4 / 5)).toBeCloseTo(58, 0);
+  });
+
+  it("rejects invalid camera aspects", () => {
+    expect(() => cameraFovForAspect(0)).toThrow(RangeError);
+    expect(() => cameraFovForAspect(-1)).toThrow(RangeError);
+    expect(() => cameraFovForAspect(Number.NaN)).toThrow(RangeError);
   });
 
   it("places lanes symmetrically across the highway", () => {
