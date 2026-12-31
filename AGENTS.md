@@ -1,6 +1,6 @@
 # Agent guide
 
-SpinXD Viewer is an open-source, embeddable 3D previewer for Spin Rhythm XD charts that runs in the browser: users load a chart and its audio, switch between any active difficulty and preview it with normal player controls. It is preview-only, not a game clone or editor. This repo owns the shared chart/timeline package (`packages/chart`, `@telestolabs/spinxd-chart`), the viewer package (`packages/viewer`, `@telestolabs/spinxd-viewer`) and the standalone site (`apps/site`). SpinXD Generator is a separate repository that consumes the chart and viewer packages. Licence AGPL-3.0-or-later; repo telestolabs/SpinXD-Viewer.
+SpinXD Viewer is an open-source, embeddable 3D previewer for Spin Rhythm XD charts that runs in the browser: users load a chart and its audio, switch between any active difficulty and preview it with normal player controls. It is preview-only, not a game clone or editor. This repo owns the shared chart/timeline package (`packages/chart`, `@telestolabs/spinxd-chart`) and the viewer package (`packages/viewer`, `@telestolabs/spinxd-viewer`), plus examples, docs and browser test harnesses. The public SpinXD hub at `spinxd.telestolabs.com` lives in the separate `telestolabs.com` website repository; the legacy `apps/site` app in this repo is being retired. SpinXD Generator is a separate repository that consumes the chart and viewer packages. Licence AGPL-3.0-or-later; repo telestolabs/SpinXD-Viewer.
 
 ## Read first
 

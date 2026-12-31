@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the structure of SpinXD Viewer. It is split into a small format layer, a viewer package and a site. Settled names and API signatures are recorded in [decisions.md](decisions.md) and [plan.md](plan.md).
+This document describes the structure of SpinXD Viewer. It is split into a small format layer and a viewer package, with the public SpinXD hub and demo in the separate `telestolabs.com` website repository. Settled names and API signatures are recorded in [decisions.md](decisions.md) and [plan.md](plan.md).
 
 ## Goals
 
@@ -12,24 +12,23 @@ This document describes the structure of SpinXD Viewer. It is split into a small
 
 ## Workspace and tooling
 
-The repository is an npm workspace with two publishable packages and one site app. It uses a single root `package.json`, a single `package-lock.json` and standard npm scripts.
+The repository is an npm workspace with two publishable packages. It uses a single root `package.json`, a single `package-lock.json` and standard npm scripts. The legacy `apps/site` app from chunk 11 is retired and stays only until cleanup moves its demo assets and test harness; the public site lives in the separate `telestolabs.com` website repository.
 
 | Part | Working name | Responsibility | Published |
 | --- | --- | --- | --- |
 | Chart package | `@telestolabs/spinxd-chart` | SRTB read, write and structural validation; normalised Timeline model and versioning. Runs in browsers and Node with no DOM or rendering dependencies. | Yes, optional for consumers |
 | Viewer package | `@telestolabs/spinxd-viewer` | Playback transport, Three.js renderer, built-in controls, JavaScript API and the `<spinxd-viewer>` custom element. Depends on the chart package. | Yes, primary package |
-| Site app | `spinxd-site` | Standalone local-first viewer, demo and later the iframe embed route. Uses both packages. | No; static build for later self-hosting |
 
-Planned repository layout:
+Repository layout:
 
 ```text
 .
 ├─ packages/
 │  ├─ chart/
 │  └─ viewer/
-├─ apps/
-│  └─ site/
-├─ examples/          # plain HTML and other embedding examples
+├─ examples/          # embedding examples and shared demo assets after cleanup
+├─ tests/             # unit and browser suites; test harness after cleanup
+├─ apps/site/         # legacy standalone demo, pending removal
 ├─ docs/
 ├─ package.json       # private root, workspaces and shared scripts
 ├─ package-lock.json
@@ -40,10 +39,10 @@ Tooling choices:
 
 - **Node 24 LTS and npm** for development, scripts and CI. npm workspaces link local packages automatically when an ordinary semver range matches the workspace version. There is no `workspace:` protocol and no second lockfile.
 - **Strict TypeScript** with ESM-only output, standard `exports` maps and generated declarations. No CommonJS build for the MVP.
-- **`tsc`** emits ESM packages and declarations for `packages/chart` and declarations for `packages/viewer`. **Vite** builds the viewer ESM library entries, produces the self-contained browser bundle at `packages/viewer/dist/browser/spinxd-viewer.js`, builds the site, runs the development harness and inlines pinned brand assets. **Vitest** shares Vite's transform pipeline for fast unit tests in Node.
-- **Playwright** drives real Chromium, Firefox and WebKit for rendering, audio, controls, custom element and embedding checks.
+- **`tsc`** emits ESM packages and declarations for `packages/chart` and declarations for `packages/viewer`. **Vite** builds the viewer ESM library entries, produces the self-contained browser bundle at `packages/viewer/dist/browser/spinxd-viewer.js`, builds the browser test harness and inlines pinned brand assets. **Vitest** shares Vite's transform pipeline for fast unit tests in Node.
+- **Playwright** drives real Chromium, Firefox and WebKit for rendering, audio, controls, custom element and harness checks. Hub site browser tests live with the website repository.
 - **ESLint and Prettier** for static checks and formatting.
-- **GitHub Actions** runs install from the lockfile, build, typecheck, lint, formatting, unit tests, browser tests on Chromium, Firefox and WebKit, and packed package smoke tests. The tag-triggered release workflow verifies tag/package versions, repeats the checks, packs both npm tarballs, writes checksums and creates a draft GitHub release. Public deployment is deferred until a self-hosted static target is chosen.
+- **GitHub Actions** runs install from the lockfile, build, typecheck, lint, formatting, unit tests, browser tests on Chromium, Firefox and WebKit, and packed package smoke tests. The tag-triggered release workflow verifies tag/package versions, repeats the checks, packs both npm tarballs, writes checksums and creates a draft GitHub release. Deployment and production smoke checks for the SpinXD hub live in the `telestolabs.com` website repository.
 - **Release rules** live in [release.md](release.md): manual version bumps in release prep, semantic tags, hand-written release notes, draft review and manual or trusted-publishing npm steps. Changesets is not used.
 - **Three.js** is the viewer's main runtime dependency and stays behind the renderer boundary.
 
@@ -75,15 +74,19 @@ Generator consumes the chart package as a packed npm tarball or the published 0.
 - Does not depend on a UI framework and has no knowledge of Generator or any particular host site.
 - Never touches the DOM at module load time, so server-side rendering can import it safely and mount it only in the browser.
 
-### Site app
+### SpinXD hub site (separate repository)
 
-- Provides the local-first standalone previewer experience: open local chart and audio files by picker or drag-and-drop, load from URLs, and play the original Nebula Runner demo. Chart, audio and art stay in the browser; no bytes are uploaded.
-- The root page (`index.html` / `src/main.ts`) is the standalone site. `harness.html` keeps the development scene harness with synthetic fixture Timelines and a generated click track, and `viewer.html` keeps the API/controls test page.
-- Uses original demo content generated by `scripts/generate-demo-assets.mjs`, with provenance recorded in `apps/site/public/demo/README.md` (CC0-1.0).
-- Vite builds a host-neutral static bundle with a relative base (`base: "./"`) into `apps/site/dist`. No public hosting or deployment workflow is included yet; the bundle can be served later from a self-hosted static VM or any static host.
-- Doubles as the manual test bed and public demo.
-- Is a static Vite and TypeScript app with no backend and no uploads.
-- Later serves a thin iframe embed route over the same viewer package.
+- The public SpinXD hub lives at `https://spinxd.telestolabs.com` in the `telestolabs.com` website repository and uses that site's Next.js/Tailwind app and deployment setup. It is not built or deployed from this repository.
+- It is the SpinXD family page: the playable Viewer demo comes first, with a Generator landing section or link later.
+- The Viewer demo is local-first: open local chart and audio files by picker or drag-and-drop, load CORS-enabled URLs and play the original Nebula Runner demo. Chart, audio and art stay in the browser; no bytes are uploaded.
+- The hub embeds `@telestolabs/spinxd-viewer` and consumes the pinned `@telestolabs/brand` pack rather than copying brand assets. Its routing, metadata, social preview, deployment and later iframe embed route belong there.
+- Uses original demo content generated by `scripts/generate-demo-assets.mjs`, with provenance recorded alongside the assets (CC0-1.0).
+
+### Legacy local site and harness
+
+- `apps/site` is the retired standalone site from chunk 11. It stays temporarily as the local demo and browser test harness while cleanup moves demo assets to `examples/demo` and the development pages (`harness.html`, `viewer.html`, `src/harness.*` and `src/viewer-demo.ts`) to `tests/harness`.
+- The root marketing page and site-only tests are removed rather than moved; the browser test harness keeps only the pages needed by this repository's Playwright suites.
+- Vite builds the test harness locally and serves it for Playwright. This repository no longer produces a public site build.
 
 ## Data flow
 
@@ -97,7 +100,7 @@ Generator consumes the chart package as a packed npm tarball or the published 0.
           transport + 3D renderer + controls            generation, editing, export
                          |
                          v
-             standalone site, custom element,
+             SpinXD hub site, custom element,
              host sites such as SpinShare-style libraries
 ```
 
@@ -241,7 +244,7 @@ viewer.destroy();
 
 ### Iframe page
 
-- A route on the standalone site, not a separate package.
+- A route on the SpinXD hub site in the `telestolabs.com` website repository, not a separate package.
 - Reads chart and audio URLs from its query string and mounts the same viewer with built-in controls.
 - Useful for hosts that cannot add JavaScript, but not required for the SpinShare-style integration path.
 
@@ -278,6 +281,6 @@ viewer.destroy();
 - **Renderer and playback:** deterministic snapshots at fixed times and difficulties, plus unit tests for transport state, seeking and time mapping.
 - **Browser flows:** Playwright runs Chromium, Firefox and WebKit projects covering URL and file loading, seeking and scrubbing, difficulty switching mid-playback, speed, volume, keyboard controls, custom element registration and properties, hidden/offscreen pause, destroy and reload cleanup, malformed input and WebGL-unavailable errors, dense fixture scrubbing and narrow mobile resizing. Firefox runs headed under Xvfb on Linux so WebGL is available; Web Audio playback checks are capability-gated when a browser has no audio output device (Firefox in headless container runs skips them while rendering, loading and layout checks still run).
 - **Scene harness:** unit tests cover pure layout, curved highway maths, lane placement, note lane/colour mapping, note approach positions, flow-row beat mapping and viewport/DPR maths; Playwright tests cover fixture loading, scrub readout, deterministic canvas screenshots when returning to the same time, no frame-time accumulation, resize/backing-size updates and Play/Pause audio playback driven by the generated click track.
-- **Standalone site:** Playwright tests cover the original demo loading and playback, metadata and difficulty pills, local file picker loading with network blocked after page load, drag-and-drop, URL form/query loading, clear errors and mobile layout. Demo provenance lives in `apps/site/public/demo/README.md`.
+- **Demo assets and local harness:** Playwright tests in this repository cover the development scene harness and the API/custom-element examples, while the SpinXD hub's browser tests live in the `telestolabs.com` website repository and cover the demo, local picker and drag-and-drop, URL loading, clear errors and responsive layout. Demo provenance lives in `apps/site/public/demo/README.md` until cleanup moves it to `examples/demo/README.md`.
 - **Packaging:** `npm run test:pack` installs packed chart and viewer tarballs into fresh plain and Vite projects, checks declarations and SSR-safe imports, loads both browser examples with Playwright and runs a Vite build; CI runs it alongside the browser suite.
 - **Visual readability:** compare captured frames against reference captures of the default game look and adjust geometry, spacing and timing. Reference captures are not committed to the repository.
