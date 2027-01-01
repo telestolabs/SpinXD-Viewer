@@ -121,6 +121,13 @@ const difficultyParam = params.get("difficulty");
 if (difficultyParam !== null) {
   options.difficulty = /^\d+$/.test(difficultyParam) ? Number(difficultyParam) : difficultyParam;
 }
+const volumeParam = params.get("volume");
+if (volumeParam !== null) {
+  const volume = Number(volumeParam);
+  if (Number.isFinite(volume)) {
+    options.volume = volume;
+  }
+}
 
 try {
   const viewer = createViewer(mount, options);

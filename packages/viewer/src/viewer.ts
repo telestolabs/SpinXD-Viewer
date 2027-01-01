@@ -12,6 +12,7 @@ import { loadAudio, loadChart } from "./loader.js";
 import { createSceneRenderer, type SceneRenderer } from "./scene/index.js";
 import { HostTransport } from "./transport/host.js";
 import type { Transport, TransportEvent, TransportState } from "./transport/types.js";
+import { DEFAULT_VOLUME } from "./transport/utils.js";
 import { WebAudioTransport, type WebAudioTransportOptions } from "./transport/webaudio.js";
 import type {
   Viewer,
@@ -615,7 +616,7 @@ class ViewerController implements Viewer {
   }
 
   get volume(): number {
-    return this.transport?.volume ?? this.options.volume ?? 1;
+    return this.transport?.volume ?? this.options.volume ?? DEFAULT_VOLUME;
   }
 
   get muted(): boolean {
@@ -815,7 +816,7 @@ class ViewerController implements Viewer {
       const transport = new HostTransport({
         duration: audioBuffer.duration,
         playbackRate: this.options.playbackRate ?? 1,
-        volume: this.options.volume ?? 1,
+        volume: this.options.volume ?? DEFAULT_VOLUME,
         muted: this.options.muted ?? false,
       });
       this.transport = transport;
@@ -881,7 +882,7 @@ class ViewerController implements Viewer {
     const current = this.transport;
     const targetTime = current?.getTime() ?? 0;
     const playbackRate = current?.playbackRate ?? this.options.playbackRate ?? 1;
-    const volume = current?.volume ?? this.options.volume ?? 1;
+    const volume = current?.volume ?? this.options.volume ?? DEFAULT_VOLUME;
     const muted = current?.muted ?? this.options.muted ?? false;
     const context = new ContextCtor();
     try {
@@ -1087,7 +1088,7 @@ class ViewerController implements Viewer {
       time: this.lastTime,
       duration: transport?.duration ?? 0,
       playbackRate: transport?.playbackRate ?? this.options.playbackRate ?? 1,
-      volume: transport?.volume ?? this.options.volume ?? 1,
+      volume: transport?.volume ?? this.options.volume ?? DEFAULT_VOLUME,
       muted: transport?.muted ?? this.options.muted ?? false,
       difficulties: this.difficulties,
       difficulty: this.selectedDifficulty,

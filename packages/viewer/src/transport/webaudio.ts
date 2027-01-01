@@ -1,6 +1,6 @@
 import { PlaybackClock } from "./clock.js";
 import type { Transport, TransportEvent, TransportListener, TransportState } from "./types.js";
-import { assertPositiveRate, clampVolume } from "./utils.js";
+import { DEFAULT_VOLUME, assertPositiveRate, clampVolume } from "./utils.js";
 
 export interface WebAudioTransportOptions {
   playbackRate?: number;
@@ -26,7 +26,7 @@ export class WebAudioTransport implements Transport {
       duration: buffer.duration,
       playbackRate: options.playbackRate ?? 1,
     });
-    this.volumeValue = clampVolume(options.volume ?? 1);
+    this.volumeValue = clampVolume(options.volume ?? DEFAULT_VOLUME);
     this.mutedValue = options.muted ?? false;
     this.gainNode = context.createGain();
     this.gainNode.connect(context.destination);

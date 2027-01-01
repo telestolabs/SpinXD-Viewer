@@ -5,6 +5,7 @@ import type {
   TransportState,
 } from "./types.js";
 import {
+  DEFAULT_VOLUME,
   assertFiniteNumber,
   assertPositiveRate,
   clampTime,
@@ -36,7 +37,7 @@ export class HostTransport implements HostDrivenTransport {
     assertFiniteNumber(initialTime, "initialTime");
     const playbackRate = options.playbackRate ?? 1;
     assertPositiveRate(playbackRate);
-    const volume = clampVolume(options.volume ?? 1);
+    const volume = clampVolume(options.volume ?? DEFAULT_VOLUME);
 
     this.durationValue = options.duration;
     this.timeValue = clampTime(initialTime, options.duration);

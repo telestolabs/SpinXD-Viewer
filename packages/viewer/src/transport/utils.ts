@@ -1,3 +1,5 @@
+export const DEFAULT_VOLUME = 0.25;
+
 export const assertFiniteNumber = (value: number, name: string): void => {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new RangeError(`${name} must be a finite number`);

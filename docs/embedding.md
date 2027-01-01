@@ -87,7 +87,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
   difficulty: "expert", // optional active slot number or label; defaults to the first active slot
   controls: true, // built-in controls footer; set false for your own UI
   playbackRate: 1,
-  volume: 1,
+  volume: 0.25, // default 25%
   muted: false,
 });
 
@@ -130,7 +130,7 @@ The browser bundle exports the same API, so a no-build page can also do:
 - **`audio`** (required): `File`/`Blob`, `ArrayBuffer` or typed-array bytes, `URL` or URL string, decoded through Web Audio.
 - **`difficulty`**: active slot number or case-insensitive label. Inactive slots are never listed or accepted.
 - **`controls`**: built-in Shadow DOM footer controls, enabled by default. Set `false` to hide them and drive the API yourself. The track metadata card still appears once the viewer is ready because it is part of the stage chrome, not the transport controls.
-- **`playbackRate` / `volume` / `muted`**: initial playback settings.
+- **`playbackRate` / `volume` / `muted`**: initial playback settings. `volume` defaults to `0.25` (25%) so browsers do not start at full loudness; pass a value from `0` to `1` to override it.
 
 Controller members:
 

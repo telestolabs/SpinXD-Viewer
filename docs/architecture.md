@@ -173,7 +173,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
   difficulty: "expert",  // optional active slot number or label; defaults to first active
   controls: true,        // built-in controls footer; false hides it
   playbackRate: 1,
-  volume: 1,
+  volume: 0.25, // default 25%
   muted: false,
 });
 

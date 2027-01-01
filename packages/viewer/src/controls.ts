@@ -1,5 +1,6 @@
 import { SPIN_TURN_MARKUP } from "./brand.js";
 import type { TransportState } from "./transport/types.js";
+import { DEFAULT_VOLUME } from "./transport/utils.js";
 import type { ViewerDifficulty } from "./viewer-types.js";
 
 export interface ViewerControlsState {
@@ -738,9 +739,9 @@ export const createViewerControls = (
   <div class="spinxd-volume-popover">
     <div class="spinxd-volume-panel">
       <div class="spinxd-volume-meter">
-        <input class="spinxd-range spinxd-volume-range" data-testid="viewer-volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" aria-valuetext="100%" />
+        <input class="spinxd-range spinxd-volume-range" data-testid="viewer-volume" type="range" min="0" max="1" step="0.01" value="${DEFAULT_VOLUME}" aria-label="Volume" aria-valuetext="${Math.round(DEFAULT_VOLUME * 100)}%" />
       </div>
-      <span class="spinxd-volume-value" data-testid="viewer-volume-value">100%</span>
+      <span class="spinxd-volume-value" data-testid="viewer-volume-value">${Math.round(DEFAULT_VOLUME * 100)}%</span>
     </div>
   </div>
 </div>
