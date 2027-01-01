@@ -75,7 +75,15 @@ interface SelectController {
   close(focusTrigger?: boolean): void;
   setOptions(options: readonly SelectOption[], selectedValue?: string): void;
   setValue(value: string): void;
+  setDisabled(disabled: boolean): void;
 }
+
+export const difficultySelectorState = (
+  difficultyCount: number,
+): { visible: boolean; disabled: boolean } => ({
+  visible: difficultyCount > 0,
+  disabled: difficultyCount <= 1,
+});
 
 const controlsStyles = (): string => `
 .spinxd-controls,
@@ -401,8 +409,12 @@ const controlsStyles = (): string => `
   background: var(--sx-color-ink-700);
 }
 .spinxd-select-trigger:disabled {
+  border-color: rgba(247, 245, 252, 0.1);
+  color: var(--sx-color-slate-300);
   cursor: default;
-  opacity: 0.55;
+}
+.spinxd-select-trigger:disabled .spinxd-select-chevron {
+  opacity: 0.6;
 }
 .spinxd-select-value {
   flex: 1 1 auto;
@@ -826,6 +838,7 @@ export const createViewerControls = (
     };
 
     const choose = (value: string): void => {
+      if (trigger.disabled) return;
       selected = value;
       updateLabel();
       close(true);
@@ -857,6 +870,7 @@ export const createViewerControls = (
     };
 
     const openMenu = (): void => {
+      if (trigger.disabled) return;
       for (const other of selectControllers) {
         if (other.root !== selectRoot) other.close();
       }
@@ -936,6 +950,10 @@ export const createViewerControls = (
         if (value === selected) return;
         selected = value;
         updateLabel();
+      },
+      setDisabled(disabled: boolean): void {
+        trigger.disabled = disabled;
+        if (disabled) close();
       },
     };
     selectControllers.push(controller);
@@ -1073,8 +1091,9 @@ export const createViewerControls = (
     if (state.difficulty) {
       difficultySelect.setValue(String(state.difficulty.slot));
     }
-    difficultyField.hidden = state.difficulties.length <= 1;
-    if (difficultyField.hidden) difficultySelect.close();
+    const difficultyState = difficultySelectorState(state.difficulties.length);
+    difficultyField.hidden = !difficultyState.visible;
+    difficultySelect.setDisabled(difficultyState.disabled);
   };
 
   const handlePlayPause = (): void => {

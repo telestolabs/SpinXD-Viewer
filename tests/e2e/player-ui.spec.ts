@@ -174,6 +174,44 @@ test("custom listboxes open above the controls bar and support keyboard selectio
   await expect(difficultyMenu).toBeHidden();
 });
 
+test("single-difficulty charts keep a disabled difficulty selector visible", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await waitForViewerReady(page, "?single=1");
+
+  const field = page.getByTestId("viewer-difficulty-field");
+  const trigger = page.getByTestId("viewer-difficulty");
+  const menu = page.getByTestId("viewer-difficulty-menu");
+  await expect(field).toBeVisible();
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toBeDisabled();
+  await expect(trigger).toHaveAttribute("data-value", "2");
+  await expect(trigger).toHaveAttribute("aria-label", "Difficulty: Hard");
+  await expect(trigger).toHaveCSS("color", "rgb(166, 171, 196)");
+  await expect(trigger).toHaveCSS("cursor", "default");
+
+  await trigger.evaluate((element) => {
+    const button = element as HTMLButtonElement;
+    button.focus();
+    button.click();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  await expect(menu).toBeHidden();
+  expect(
+    await page.evaluate(() => {
+      const host = document.querySelector<HTMLElement>(".spinxd-viewer");
+      return host?.shadowRoot?.activeElement?.getAttribute("data-testid");
+    }),
+  ).not.toBe("viewer-difficulty");
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.waitForTimeout(150);
+  const narrow = await shadowMetrics(page);
+  expect(narrow.difficulty.width).toBeGreaterThanOrEqual(82);
+  expect(narrow.difficulty.width).toBeLessThanOrEqual(104.5);
+  expect(narrow.documentOverflow).toBeLessThanOrEqual(1);
+  await expect(field).toBeVisible();
+});
+
 test("desktop volume popover and mobile inline volume are easy to target", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await waitForViewerReady(page);
