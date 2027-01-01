@@ -137,8 +137,20 @@ test("custom listboxes open above the controls bar and support keyboard selectio
   await difficultyTrigger.click();
   const difficultyMenu = page.getByTestId("viewer-difficulty-menu");
   await expect(difficultyMenu).toBeVisible();
-  await expect(difficultyMenu.getByRole("option")).toHaveText(["Hard", "Expert", "XD", "RemiXD"]);
+  await expect(difficultyMenu.locator(".spinxd-select-option-label")).toHaveText([
+    "Hard",
+    "Expert",
+    "XD",
+    "RemiXD",
+  ]);
+  await expect(difficultyMenu.locator(".spinxd-select-option-meta")).toHaveText([
+    "14",
+    "27",
+    "45",
+    "58",
+  ]);
   const metrics = await shadowMetrics(page);
+  expect(metrics.difficulty.width).toBeCloseTo(132, 0);
   const menuBox = await difficultyMenu.boundingBox();
   expect(menuBox).not.toBeNull();
   expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(metrics.controls.y - 4);
@@ -155,8 +167,10 @@ test("custom listboxes open above the controls bar and support keyboard selectio
 
   await difficultyTrigger.click();
   await difficultyMenu.locator('[data-value="3"]').click();
-  await expect(difficultyTrigger).toHaveAttribute("aria-label", "Difficulty: Expert");
+  await expect(difficultyTrigger).toHaveText("Expert (27)");
+  await expect(difficultyTrigger).toHaveAttribute("aria-label", "Difficulty: Expert, rating 27");
   await expect(difficultyTrigger).toHaveAttribute("data-value", "3");
+  expect((await shadowMetrics(page)).difficulty.width).toBeCloseTo(metrics.difficulty.width, 1);
   expect(
     await page.evaluate(() => {
       const viewer = (
@@ -184,8 +198,9 @@ test("single-difficulty charts keep a disabled difficulty selector visible", asy
   await expect(field).toBeVisible();
   await expect(trigger).toBeVisible();
   await expect(trigger).toBeDisabled();
+  await expect(trigger).toHaveText("Hard (14)");
   await expect(trigger).toHaveAttribute("data-value", "2");
-  await expect(trigger).toHaveAttribute("aria-label", "Difficulty: Hard");
+  await expect(trigger).toHaveAttribute("aria-label", "Difficulty: Hard, rating 14");
   await expect(trigger).toHaveCSS("color", "rgb(166, 171, 196)");
   await expect(trigger).toHaveCSS("cursor", "default");
 
@@ -207,7 +222,7 @@ test("single-difficulty charts keep a disabled difficulty selector visible", asy
   await page.waitForTimeout(150);
   const narrow = await shadowMetrics(page);
   expect(narrow.difficulty.width).toBeGreaterThanOrEqual(82);
-  expect(narrow.difficulty.width).toBeLessThanOrEqual(104.5);
+  expect(narrow.difficulty.width).toBeLessThanOrEqual(132.5);
   expect(narrow.documentOverflow).toBeLessThanOrEqual(1);
   await expect(field).toBeVisible();
 });
@@ -290,7 +305,7 @@ test("container breakpoints stay readable from desktop down to 320px", async ({ 
   const desktop = await shadowMetrics(page);
   expect(desktop.controls.height).toBeLessThan(80);
   expect(desktop.speed.y).toBeCloseTo(desktop.play.y, 0);
-  expect(desktop.difficulty.width).toBeLessThanOrEqual(104.5);
+  expect(desktop.difficulty.width).toBeCloseTo(132, 0);
 
   await page.setViewportSize({ width: 700, height: 800 });
   await page.waitForTimeout(150);
@@ -298,14 +313,14 @@ test("container breakpoints stay readable from desktop down to 320px", async ({ 
   expect(tablet.controls.height).toBeGreaterThanOrEqual(110);
   expect(tablet.controls.height).toBeLessThan(135);
   expect(tablet.difficulty.y).toBeGreaterThan(tablet.play.y + 20);
-  expect(tablet.difficulty.width).toBeLessThanOrEqual(104.5);
+  expect(tablet.difficulty.width).toBeCloseTo(132, 0);
 
   await page.setViewportSize({ width: 480, height: 800 });
   await page.waitForTimeout(150);
   const phone = await shadowMetrics(page);
   expect(phone.controls.height).toBeGreaterThanOrEqual(160);
   expect(phone.scrub.width).toBeGreaterThan(phone.controls.width * 0.45);
-  expect(phone.difficulty.width).toBeLessThanOrEqual(104.5);
+  expect(phone.difficulty.width).toBeLessThanOrEqual(132.5);
   expect(phone.trackCard.x - phone.stage.x).toBeCloseTo(10, 0);
   await expect(page.getByTestId("viewer-track-title")).toHaveText("Sixfold");
 
@@ -315,11 +330,11 @@ test("container breakpoints stay readable from desktop down to 320px", async ({ 
   expect(narrow.play.width).toBeCloseTo(44, 0);
   expect(narrow.scrub.width).toBeGreaterThan(120);
   expect(narrow.difficulty.width).toBeGreaterThanOrEqual(82);
-  expect(narrow.difficulty.width).toBeLessThanOrEqual(104.5);
+  expect(narrow.difficulty.width).toBeLessThanOrEqual(132.5);
   expect(narrow.speed.width).toBeCloseTo(70, 0);
   await expect(page.getByTestId("viewer-difficulty")).toHaveAttribute(
     "aria-label",
-    /Difficulty: \w+/,
+    /Difficulty: \w+, rating \d+/,
   );
   expect(narrow.documentOverflow).toBeLessThanOrEqual(1);
 });

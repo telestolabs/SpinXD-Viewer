@@ -84,7 +84,7 @@ The planned time base is audio-clip seconds. BPM markers and cue points already 
 
 The Timeline preserves all six difficulty slots and their active flags so the writer can round-trip charts. The viewer exposes only active slots. Inactive slots can contain stale notes and must never appear in the selector or render.
 
-Active standard kinds get their usual labels and ratings, including RemiXD. Active unknown or custom kinds still appear with a fallback label instead of being dropped. The built-in selector lists only the active difficulties in the loaded chart and stays visible but disabled when there is only one. Switching difficulty keeps the current playback position and swaps the active notes and timing. The MVP assumes the supplied audio covers the selected difficulties; charts whose difficulties use different audio clips are an edge case for later.
+Active standard kinds get their usual labels and ratings, including RemiXD. Active unknown or custom kinds still appear with a fallback label instead of being dropped. The built-in selector lists only the active difficulties in the loaded chart and stays visible but disabled when there is only one. Positive ratings show in the trigger as `Expert (27)` and beside each dropdown option; zero ratings show only the label. Switching difficulty keeps the current playback position and swaps the active notes and timing. The MVP assumes the supplied audio covers the selected difficulties; charts whose difficulties use different audio clips are an edge case for later.
 
 ### SRTB writer and Generator handoff (D20)
 
