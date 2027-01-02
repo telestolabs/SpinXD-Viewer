@@ -1,5 +1,8 @@
 /// <reference lib="dom" />
 
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import {
@@ -57,6 +60,8 @@ declare global {
     __hardening?: HardeningState;
   }
 }
+
+const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const waitForViewerReady = async (page: Page, query = ""): Promise<void> => {
   await page.goto(`/viewer.html${query}`);
@@ -122,6 +127,35 @@ test("explicit volume option overrides the default", async ({ page }) => {
   expect((await stateOf(page)).volume).toBeCloseTo(0.8, 2);
   await expect(page.getByTestId("viewer-volume")).toHaveValue("0.8");
   await expect(page.getByTestId("viewer-volume-value")).toHaveText("80%");
+});
+
+test("local picker loads a song and remounts when normalisation changes", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await waitForViewerReady(page);
+  await expect(page.getByTestId("local-picker-status")).toContainText("Using fixture");
+
+  const chartPath = resolve(rootDir, "examples/demo/nebula-runner.srtb");
+  const audioPath = resolve(rootDir, "examples/demo/nebula-runner.wav");
+  await page.getByTestId("local-chart-input").setInputFiles(chartPath);
+  await expect(page.getByTestId("local-picker-status")).toContainText("choose audio");
+  await expect(page.getByTestId("viewer-track-title")).toHaveText("Sixfold");
+
+  await page.getByTestId("local-audio-input").setInputFiles(audioPath);
+  await page.waitForFunction(() => document.body.dataset.ready === "true");
+  await expect(page.getByTestId("viewer-track-title")).toHaveText("Nebula Runner");
+  await expect(page.getByTestId("local-picker-status")).toContainText("nebula-runner.srtb");
+
+  await page.getByTestId("local-normalize-toggle").uncheck();
+  await page.waitForFunction(() => document.body.dataset.ready === "true");
+  await expect(page.getByTestId("viewer-track-title")).toHaveText("Nebula Runner");
+  await expect(page.getByTestId("local-normalize-toggle")).not.toBeChecked();
+
+  await page.getByTestId("local-fixture-button").click();
+  await page.waitForFunction(() => document.body.dataset.ready === "true");
+  await expect(page.getByTestId("viewer-track-title")).toHaveText("Sixfold");
+  await expect(page.getByTestId("local-picker-status")).toContainText("Using fixture");
+  expect(errors).toEqual([]);
 });
 
 test("loudness normalisation scales output gain and can be disabled", async ({ page }) => {

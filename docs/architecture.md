@@ -84,7 +84,7 @@ Generator consumes the chart package as a packed npm tarball or the published 0.
 ### Demo assets and test harness
 
 - Shared original CC0 demo assets live in `examples/demo`, with provenance in `examples/demo/README.md`. The plain HTML examples, browser tests and future hub use them, and `scripts/generate-demo-assets.mjs` regenerates them deterministically.
-- The minimal Vite test harness lives in `tests/harness`. It serves `harness.html` (development scene harness with synthetic fixture Timelines and a generated click track) and `viewer.html` (API and Orbit chrome test page) for local development and Playwright.
+- The minimal Vite test harness lives in `tests/harness`. It serves `harness.html` (development scene harness with synthetic fixture Timelines and a generated click track) and `viewer.html` (API and Orbit chrome test page) for local development and Playwright; `viewer.html` also has a local chart/audio picker and loudness normalisation checkbox for manual testing with private songs.
 - Root `npm run dev` starts the harness with `tests/harness/vite.config.ts`. The old `apps/site` marketing page, upload UI and site-only tests are removed; this repository produces no public site build.
 
 ## Data flow

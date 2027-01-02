@@ -136,61 +136,174 @@ const timeline: Timeline = singleDifficulty
   : baseTimeline;
 const duration = computeDuration(timeline);
 const wav = createClickTrackWav(timeline, duration);
+const toneWav = params.get("audio") === "tone" ? createToneWav(48000, 4) : null;
 const errorMode = params.get("error");
 const controls = params.get("controls") !== "0";
+const difficultyParam = params.get("difficulty");
+const volumeParam = params.get("volume");
 
+const page = document.querySelector<HTMLElement>(".viewer-page");
 const mount = document.querySelector<HTMLElement>("#viewer-mount");
 const pageStatus = document.querySelector<HTMLElement>("#viewer-page-status");
-if (!mount || !pageStatus) {
+const picker = document.querySelector<HTMLElement>("#local-picker");
+const chartInput = document.querySelector<HTMLInputElement>("#local-chart");
+const audioInput = document.querySelector<HTMLInputElement>("#local-audio");
+const normalizeToggle = document.querySelector<HTMLInputElement>("#local-normalize");
+const fixtureButton = document.querySelector<HTMLButtonElement>("#local-fixture");
+const pickerStatus = document.querySelector<HTMLElement>("#local-picker-status");
+if (
+  !page ||
+  !mount ||
+  !pageStatus ||
+  !picker ||
+  !chartInput ||
+  !audioInput ||
+  !normalizeToggle ||
+  !fixtureButton ||
+  !pickerStatus
+) {
   throw new Error("Viewer page markup is missing required elements");
 }
 
-const options: ViewerOptions = {
-  chart: errorMode === "chart" ? "{not valid json" : timeline,
-  audio:
-    errorMode === "audio"
-      ? new Blob([new Uint8Array([1, 2, 3, 4])], { type: "application/octet-stream" })
-      : new Blob([params.get("audio") === "tone" ? createToneWav(48000, 4) : wav], {
-          type: "audio/wav",
-        }),
-  controls,
-  normalizeLoudness: params.get("normalize") !== "0",
-};
-const difficultyParam = params.get("difficulty");
-if (difficultyParam !== null) {
-  options.difficulty = /^\d+$/.test(difficultyParam) ? Number(difficultyParam) : difficultyParam;
-}
-const volumeParam = params.get("volume");
-if (volumeParam !== null) {
-  const volume = Number(volumeParam);
-  if (Number.isFinite(volume)) {
-    options.volume = volume;
-  }
-}
+let normalizeLoudness = params.get("normalize") !== "0";
+normalizeToggle.checked = normalizeLoudness;
+let localChartFile: File | null = null;
+let localAudioFile: File | null = null;
 
-try {
-  const viewer = createViewer(mount, options);
-  window.spinxdViewer = viewer;
-  viewer.on("ready", (event) => {
-    window.spinxdViewerReady = true;
-    document.body.dataset.ready = "true";
-    pageStatus.textContent = `Ready · ${event.timeline.metadata.title} · ${event.difficulty.label}`;
-  });
-  viewer.on("error", (event) => {
-    window.spinxdViewerError = event.error.message;
-    document.body.dataset.error = event.error.message;
-    pageStatus.textContent = `Error: ${event.error.message}`;
-  });
-  viewer.ready.catch((error: unknown) => {
+const updatePickerStatus = (): void => {
+  if (localChartFile && localAudioFile) {
+    pickerStatus.textContent = `Local: ${localChartFile.name} + ${localAudioFile.name}`;
+  } else if (localChartFile) {
+    pickerStatus.textContent = `Chart selected: ${localChartFile.name} - choose audio too`;
+  } else if (localAudioFile) {
+    pickerStatus.textContent = `Audio selected: ${localAudioFile.name} - choose chart too`;
+  } else {
+    pickerStatus.textContent = "Using fixture - choose or drop local files";
+  }
+};
+
+const createOptions = (): ViewerOptions => {
+  const options: ViewerOptions =
+    localChartFile && localAudioFile
+      ? { chart: localChartFile, audio: localAudioFile, controls, normalizeLoudness }
+      : {
+          chart: errorMode === "chart" ? "{not valid json" : timeline,
+          audio:
+            errorMode === "audio"
+              ? new Blob([new Uint8Array([1, 2, 3, 4])], { type: "application/octet-stream" })
+              : new Blob([toneWav ?? wav], { type: "audio/wav" }),
+          controls,
+          normalizeLoudness,
+        };
+  if (difficultyParam !== null) {
+    options.difficulty = /^\d+$/.test(difficultyParam) ? Number(difficultyParam) : difficultyParam;
+  }
+  if (volumeParam !== null) {
+    const volume = Number(volumeParam);
+    if (Number.isFinite(volume)) {
+      options.volume = volume;
+    }
+  }
+  return options;
+};
+
+const mountViewer = (): void => {
+  window.spinxdViewer?.destroy();
+  delete window.spinxdViewer;
+  window.spinxdViewerReady = false;
+  delete window.spinxdViewerError;
+  delete document.body.dataset.ready;
+  delete document.body.dataset.error;
+  mount.replaceChildren();
+  pageStatus.textContent = "Loading viewer...";
+  try {
+    const viewer = createViewer(mount, createOptions());
+    window.spinxdViewer = viewer;
+    viewer.on("ready", (event) => {
+      if (window.spinxdViewer !== viewer) return;
+      window.spinxdViewerReady = true;
+      document.body.dataset.ready = "true";
+      pageStatus.textContent = `Ready · ${event.timeline.metadata.title} · ${event.difficulty.label}`;
+    });
+    viewer.on("error", (event) => {
+      if (window.spinxdViewer !== viewer) return;
+      window.spinxdViewerError = event.error.message;
+      document.body.dataset.error = event.error.message;
+      pageStatus.textContent = `Error: ${event.error.message}`;
+    });
+    viewer.ready.catch((error: unknown) => {
+      if (window.spinxdViewer !== viewer) return;
+      const message = error instanceof Error ? error.message : String(error);
+      window.spinxdViewerError = message;
+      document.body.dataset.error = message;
+      pageStatus.textContent = `Error: ${message}`;
+    });
+  } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     window.spinxdViewerError = message;
     document.body.dataset.error = message;
     pageStatus.textContent = `Error: ${message}`;
-  });
-} catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  window.spinxdViewerError = message;
-  document.body.dataset.error = message;
-  pageStatus.textContent = `Error: ${message}`;
-  throw error;
-}
+    throw error;
+  }
+};
+
+const applyLocalSelection = (): void => {
+  updatePickerStatus();
+  if (localChartFile && localAudioFile) {
+    mountViewer();
+  }
+};
+
+const isChartFile = (file: File): boolean =>
+  /\.(srtb|json)$/i.test(file.name) || file.type === "application/json";
+
+const isAudioFile = (file: File): boolean =>
+  file.type.startsWith("audio/") || /\.(wav|ogg|mp3|flac|m4a|opus|aac)$/i.test(file.name);
+
+chartInput.addEventListener("change", () => {
+  localChartFile = chartInput.files?.[0] ?? null;
+  applyLocalSelection();
+});
+
+audioInput.addEventListener("change", () => {
+  localAudioFile = audioInput.files?.[0] ?? null;
+  applyLocalSelection();
+});
+
+normalizeToggle.addEventListener("change", () => {
+  normalizeLoudness = normalizeToggle.checked;
+  mountViewer();
+});
+
+fixtureButton.addEventListener("click", () => {
+  localChartFile = null;
+  localAudioFile = null;
+  chartInput.value = "";
+  audioInput.value = "";
+  updatePickerStatus();
+  mountViewer();
+});
+
+page.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  picker.classList.add("is-dragging");
+});
+page.addEventListener("dragleave", () => {
+  picker.classList.remove("is-dragging");
+});
+page.addEventListener("drop", (event) => {
+  event.preventDefault();
+  picker.classList.remove("is-dragging");
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (files.length === 0) return;
+  const chartFile = files.find(isChartFile);
+  const audioFile =
+    files.find((file) => !isChartFile(file) && isAudioFile(file)) ??
+    files.find((file) => !isChartFile(file));
+  if (chartFile) localChartFile = chartFile;
+  if (audioFile) localAudioFile = audioFile;
+  applyLocalSelection();
+});
+
+updatePickerStatus();
+mountViewer();
