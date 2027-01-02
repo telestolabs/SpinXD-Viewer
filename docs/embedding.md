@@ -21,12 +21,14 @@ The browser bundle is self-contained: it includes Three.js and the chart package
   chart-src="/songs/song.srtb"
   audio-src="/songs/song.ogg"
   difficulty="expert"
+  normalize-loudness="true"
 ></spinxd-viewer>
 ```
 
 - Replace the CDN URL with a self-hosted copy of `dist/browser/spinxd-viewer.js` if you do not want a third-party CDN.
 - `chart-src` accepts a URL or inline chart JSON. `audio-src` accepts a URL or data URL.
 - `difficulty` accepts a numeric slot such as `"3"` or a case-insensitive label such as `"expert"`. It defaults to the first active difficulty.
+- `normalize-loudness` controls loudness normalisation and defaults to enabled. Set it to `false`, `0`, `off` or `no` to play the original level. The `normalizeLoudness` boolean property mirrors it.
 - The element host defaults to `display: block`, full width/height and a `240px` minimum height. Size it with normal CSS, for example `spinxd-viewer { width: 100%; aspect-ratio: 16 / 9; }`.
 - URL loading needs same-origin or CORS-enabled responses. The chart and audio never leave the browser.
 
@@ -39,11 +41,12 @@ const viewer = document.querySelector("spinxd-viewer");
 viewer.chart = srtbFile; // Timeline, SRTB text/bytes/object, File/Blob, URL or URL string
 viewer.audio = audioFile; // File/Blob, ArrayBuffer/bytes, URL or URL string
 viewer.difficulty = "hard"; // active slot number or label string
+viewer.normalizeLoudness = false; // disable loudness normalisation
 ```
 
 - `chart` and `audio` replace the current inputs, tear down the old controller and mount a fresh one.
 - Changing `difficulty` after ready switches difficulty while keeping playback time and state.
-- Removing the element from the DOM destroys its controller and releases audio and rendering resources.
+- `normalize-loudness` / `normalizeLoudness` tears down and remounts the controller because there is no runtime setter. Removing the element from the DOM destroys its controller and releases audio and rendering resources.
 - Viewer events are re-dispatched on the element as non-bubbling `CustomEvent`s. The `detail` is the viewer event payload:
   `ready`, `timeupdate`, `play`, `pause`, `ended`, `seek`, `ratechange`, `volumechange`, `difficultychange`, `error`.
 
@@ -89,6 +92,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
   playbackRate: 1,
   volume: 0.25, // default 25%
   muted: false,
+  normalizeLoudness: true, // default; false plays the original level
 });
 
 await viewer.ready;
@@ -131,6 +135,7 @@ The browser bundle exports the same API, so a no-build page can also do:
 - **`difficulty`**: active slot number or case-insensitive label. Inactive slots are never listed or accepted.
 - **`controls`**: built-in Shadow DOM footer controls, enabled by default. Set `false` to hide them and drive the API yourself. The track metadata card still appears once the viewer is ready because it is part of the stage chrome, not the transport controls.
 - **`playbackRate` / `volume` / `muted`**: initial playback settings. `volume` defaults to `0.25` (25%) so browsers do not start at full loudness; pass a value from `0` to `1` to override it.
+- **`normalizeLoudness`**: boolean, default `true`. Normalises playback loudness to a -16 LUFS target with positive gain capped at a -1 dBTP true-peak ceiling, while attenuation is uncapped. Silence, short or invalid audio, unsupported layouts and analysis failures fall back to unity gain. There is no built-in UI toggle or runtime setter; set this option when creating the viewer, or change the custom element attribute or property (which remounts it). Reported volume stays the slider value, with normalisation gain applied alongside volume and mute.
 
 Controller members:
 
@@ -142,6 +147,8 @@ Controller members:
 
 Behaviour notes:
 
+- `ready` waits for loudness analysis when `normalizeLoudness` is enabled. Analysis starts after audio decode and runs concurrently with scene preparation. Playback gain is derived from ITU-R BS.1770-5 integrated loudness (K-weighting, 400 ms blocks with 100 ms hops and absolute/relative gating) for mono or stereo audio at any sample rate, with 4x-oversampled true peak. The target is -16 LUFS, the AES TD1008 music streaming convention; positive gain is capped by headroom to -1 dBTP and attenuation is uncapped.
+- Analysis runs in an inline classic Web Worker with copied channel buffers transferred. Destroying the viewer or reloading element inputs cancels it. If workers are unavailable or blocked, a yielding main-thread pass runs instead; if analysis still fails, playback falls back to unity gain and `ready` still resolves.
 - `seek()` preserves play/pause state. `setTime()` pauses active playback and renders the supplied time, which suits editor timelines.
 - Switching difficulty keeps the current playback time and play/pause state, and updates the notes without reloading audio.
 - Playback pauses when the page becomes hidden or the viewer is scrolled out of the viewport. It does not auto-resume.
@@ -152,6 +159,7 @@ Behaviour notes:
 
 - Missing or malformed chart data rejects `ready`, shows a clear error overlay and emits `error`.
 - Undecodable audio rejects with `Could not decode audio data`.
+- Loudness analysis failures do not reject `ready`; playback uses unity gain instead.
 - Browsers without WebGL receive a clear message instead of a blank canvas.
 - The viewer is preview-only: it does not include gameplay input, scoring, chart editing or chart generation. SpinXD Generator handles generation and editing.
 

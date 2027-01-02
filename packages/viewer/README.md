@@ -10,6 +10,7 @@ Load a `.srtb` chart and its audio, preview every active difficulty, and embed t
 ## Features 💡
 
 - Audio-synced 3D gameplay-style preview of the highway, wheel and notes.
+- Loudness normalisation on by default: ITU-R BS.1770-5 measurement towards -16 LUFS with a -1 dBTP true-peak cap, configurable with `normalizeLoudness` or the element's `normalize-loudness` attribute.
 - All default note types: matches, taps, beats, beat holds and releases, holds, sliders, spins and scratches.
 - Switch between active difficulties mid-playback without losing your place.
 - Built-in Orbit Shadow DOM controls: play and pause, restart, timeline scrubber, custom speed and difficulty listboxes, volume and mute, responsive layouts, keyboard shortcuts and a Timeline metadata card.
@@ -54,6 +55,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
   audio: audioFile,
   difficulty: "expert",
   controls: true,
+  normalizeLoudness: true,
 });
 
 await viewer.ready;

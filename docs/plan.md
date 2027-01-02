@@ -16,6 +16,8 @@ This plan turns the [scope](scope.md) and [decisions](decisions.md) into small, 
 
 Chunk 14 is done (scoped 0.1.0 packages, browser bundle, packed smoke tests, embedding docs and draft-release workflow). The tag and npm publish remain manual release steps. Chunk 15, the Orbit player UI redesign from issue #1, is done; fullscreen and auto-hiding chrome stay post-MVP. The standalone site from chunk 11 is retired: the public hub demo belongs to the separate `telestolabs.com` website repository, and this repository has moved shared demo assets to `examples/demo` and the browser test harness to `tests/harness` and removed `apps/site` (D3, D24).
 
+Post-0.2.0 loudness normalisation (D32) is implemented and documented: BS.1770-5 measurement, -16 LUFS target with a -1 dBTP true-peak cap, inline worker analysis and playback gain applied by default (2027-01-02).
+
 | # | Chunk | Status |
 | --- | --- | --- |
 | 1 | Workspace scaffold | Done (2026-12-20) |

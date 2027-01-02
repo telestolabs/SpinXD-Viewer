@@ -12,6 +12,7 @@ Loving this open-source project? Leaving a ⭐ on the repository would be much a
 ## Features 💡
 
 - Load a `.srtb` chart and its audio from files, blobs or URLs.
+- Loudness-normalised playback on by default: measured to ITU-R BS.1770-5 towards -16 LUFS with positive gain capped at -1 dBTP, and configurable with `normalizeLoudness` or the custom element's `normalize-loudness` attribute.
 - Preview every active difficulty in the chart and switch between them at any time, including mid-playback, without losing your place.
 - Readable 3D gameplay-style view close to the game's default look, with an original animated backdrop.
 - Built-in Orbit player chrome: play and pause, restart, timeline scrubber, custom speed and difficulty selectors, volume and mute, a Timeline metadata card, keyboard shortcuts, responsive layouts and touch-friendly targets.
@@ -120,6 +121,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
   audio: audioFile, // File, Blob, URL or ArrayBuffer
   difficulty: "expert",
   controls: true, // set false to hide built-in controls and drive the API yourself
+  normalizeLoudness: true, // default; false plays the original level
 });
 
 await viewer.ready;
@@ -134,7 +136,7 @@ viewer.on("ended", () => console.log("finished"));
 viewer.destroy();
 ```
 
-`createViewer` is synchronous and returns a controller with a `ready` promise. `seek` preserves the current play/pause state, `setTime` is for host-driven preview and does not start playback, and difficulty switching keeps the current time. Built-in controls appear in Shadow DOM by default with play/pause, restart, scrubber with times, custom speed and difficulty listboxes, volume and mute, and Space/Left/Right keyboard shortcuts. The Timeline metadata card shows whenever ready even with `controls: false`.
+`createViewer` is synchronous and returns a controller with a `ready` promise. `seek` preserves the current play/pause state, `setTime` is for host-driven preview and does not start playback, and difficulty switching keeps the current time. Built-in controls appear in Shadow DOM by default with play/pause, restart, scrubber with times, custom speed and difficulty listboxes, volume and mute, and Space/Left/Right keyboard shortcuts. The Timeline metadata card shows whenever ready even with `controls: false`. Playback is loudness-normalised by default (ITU-R BS.1770-5, -16 LUFS target, -1 dBTP cap); set `normalizeLoudness: false` or `normalize-loudness="false"` to keep the original level.
 
 ### Chart package
 
