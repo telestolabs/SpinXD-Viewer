@@ -67,7 +67,13 @@ const CHEVRON_ICON = svg(
 interface SelectOption {
   value: string;
   label: string;
+  triggerLabel?: string;
+  meta?: string;
+  ariaLabel?: string;
 }
+
+export const formatDifficultyLabel = (difficulty: ViewerDifficulty): string =>
+  difficulty.rating > 0 ? `${difficulty.label} (${difficulty.rating})` : difficulty.label;
 
 interface SelectController {
   root: HTMLElement;
@@ -75,7 +81,15 @@ interface SelectController {
   close(focusTrigger?: boolean): void;
   setOptions(options: readonly SelectOption[], selectedValue?: string): void;
   setValue(value: string): void;
+  setDisabled(disabled: boolean): void;
 }
+
+export const difficultySelectorState = (
+  difficultyCount: number,
+): { visible: boolean; disabled: boolean } => ({
+  visible: difficultyCount > 0,
+  disabled: difficultyCount <= 1,
+});
 
 const controlsStyles = (): string => `
 .spinxd-controls,
@@ -401,8 +415,12 @@ const controlsStyles = (): string => `
   background: var(--sx-color-ink-700);
 }
 .spinxd-select-trigger:disabled {
+  border-color: rgba(247, 245, 252, 0.1);
+  color: var(--sx-color-slate-300);
   cursor: default;
-  opacity: 0.55;
+}
+.spinxd-select-trigger:disabled .spinxd-select-chevron {
+  opacity: 0.6;
 }
 .spinxd-select-value {
   flex: 1 1 auto;
@@ -485,6 +503,18 @@ const controlsStyles = (): string => `
 .spinxd-select-option[aria-selected="true"]:focus-visible {
   outline-color: var(--sx-color-cloud-100);
 }
+.spinxd-select-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spinxd-select-option-meta {
+  flex: none;
+  color: var(--sx-color-slate-300);
+  font-variant-numeric: tabular-nums;
+}
+.spinxd-select-option[aria-selected="true"] .spinxd-select-option-meta {
+  color: var(--sx-color-ink-900);
+}
 .spinxd-speed-field {
   grid-area: speed;
   justify-self: start;
@@ -494,7 +524,7 @@ const controlsStyles = (): string => `
 .spinxd-difficulty-field {
   grid-area: difficulty;
   justify-self: end;
-  width: 104px;
+  width: 132px;
   min-width: 82px;
 }
 @container (max-width: 739px) {
@@ -628,7 +658,7 @@ const controlsStyles = (): string => `
     min-width: 70px;
   }
   .spinxd-difficulty-field {
-    width: min(100%, 104px);
+    width: min(100%, 132px);
     min-width: 82px;
     justify-self: start;
   }
@@ -809,8 +839,11 @@ export const createViewerControls = (
 
     const updateLabel = (): void => {
       const current = options.find((option) => option.value === selected);
-      if (current) valueElement.textContent = current.label;
-      trigger.setAttribute("aria-label", `${accessibleLabel}: ${current?.label ?? ""}`);
+      if (current) valueElement.textContent = current.triggerLabel ?? current.label;
+      trigger.setAttribute(
+        "aria-label",
+        `${accessibleLabel}: ${current?.ariaLabel ?? current?.label ?? ""}`,
+      );
       trigger.dataset.value = selected;
       for (const button of optionButtons()) {
         button.setAttribute("aria-selected", String(button.dataset.value === selected));
@@ -826,6 +859,7 @@ export const createViewerControls = (
     };
 
     const choose = (value: string): void => {
+      if (trigger.disabled) return;
       selected = value;
       updateLabel();
       close(true);
@@ -840,7 +874,17 @@ export const createViewerControls = (
         button.className = "spinxd-select-option";
         button.setAttribute("role", "option");
         button.dataset.value = option.value;
-        button.textContent = option.label;
+        const label = document.createElement("span");
+        label.className = "spinxd-select-option-label";
+        label.textContent = option.label;
+        button.append(label);
+        if (option.meta) {
+          const meta = document.createElement("span");
+          meta.className = "spinxd-select-option-meta";
+          meta.textContent = option.meta;
+          button.append(meta);
+        }
+        if (option.ariaLabel) button.setAttribute("aria-label", option.ariaLabel);
         button.setAttribute("aria-selected", String(option.value === selected));
         button.addEventListener("click", () => {
           choose(option.value);
@@ -857,6 +901,7 @@ export const createViewerControls = (
     };
 
     const openMenu = (): void => {
+      if (trigger.disabled) return;
       for (const other of selectControllers) {
         if (other.root !== selectRoot) other.close();
       }
@@ -936,6 +981,10 @@ export const createViewerControls = (
         if (value === selected) return;
         selected = value;
         updateLabel();
+      },
+      setDisabled(disabled: boolean): void {
+        trigger.disabled = disabled;
+        if (disabled) close();
       },
     };
     selectControllers.push(controller);
@@ -1066,6 +1115,12 @@ export const createViewerControls = (
         state.difficulties.map((difficulty) => ({
           value: String(difficulty.slot),
           label: difficulty.label,
+          triggerLabel: formatDifficultyLabel(difficulty),
+          ...(difficulty.rating > 0 ? { meta: String(difficulty.rating) } : {}),
+          ariaLabel:
+            difficulty.rating > 0
+              ? `${difficulty.label}, rating ${difficulty.rating}`
+              : difficulty.label,
         })),
         state.difficulty ? String(state.difficulty.slot) : undefined,
       );
@@ -1073,8 +1128,9 @@ export const createViewerControls = (
     if (state.difficulty) {
       difficultySelect.setValue(String(state.difficulty.slot));
     }
-    difficultyField.hidden = state.difficulties.length <= 1;
-    if (difficultyField.hidden) difficultySelect.close();
+    const difficultyState = difficultySelectorState(state.difficulties.length);
+    difficultyField.hidden = !difficultyState.visible;
+    difficultySelect.setDisabled(difficultyState.disabled);
   };
 
   const handlePlayPause = (): void => {

@@ -97,7 +97,18 @@ const createClickTrackWav = (timeline: Timeline, duration: number): ArrayBuffer 
 
 const params = new URLSearchParams(window.location.search);
 const fixtureId = params.get("fixture") ?? "remixd";
-const timeline = FIXTURES[fixtureId] ?? FIXTURES.remixd!;
+const baseTimeline = FIXTURES[fixtureId] ?? FIXTURES.remixd!;
+const singleDifficulty = params.get("single") === "1";
+const firstActiveSlot = baseTimeline.difficulties.find((difficulty) => difficulty.active)?.slot;
+const timeline: Timeline = singleDifficulty
+  ? {
+      ...baseTimeline,
+      difficulties: baseTimeline.difficulties.map((difficulty) => ({
+        ...difficulty,
+        active: difficulty.slot === firstActiveSlot,
+      })),
+    }
+  : baseTimeline;
 const duration = computeDuration(timeline);
 const wav = createClickTrackWav(timeline, duration);
 const errorMode = params.get("error");

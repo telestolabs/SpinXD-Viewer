@@ -70,7 +70,10 @@ export const chooseViewerOption = async (
 export const viewerOptionLabels = async (page: Page, triggerTestId: string): Promise<string[]> => {
   const menuTestId = `${triggerTestId}-menu`;
   await page.getByTestId(triggerTestId).click();
-  const labels = await page.getByTestId(menuTestId).getByRole("option").allTextContents();
+  const labels = await page
+    .getByTestId(menuTestId)
+    .locator(".spinxd-select-option-label")
+    .allTextContents();
   await page.keyboard.press("Escape");
   return labels;
 };
