@@ -4,6 +4,7 @@ import {
   SpinXDViewerElement,
   VIEWER_ELEMENT_TAG,
   parseViewerDifficultyAttribute,
+  parseViewerNormalizeLoudnessAttribute,
   registerViewerElement,
 } from "../../src/element.js";
 
@@ -25,6 +26,17 @@ describe("viewer custom element helpers", () => {
     expect(parseViewerDifficultyAttribute("")).toBeNull();
     expect(parseViewerDifficultyAttribute("   ")).toBeNull();
     expect(parseViewerDifficultyAttribute(null)).toBeNull();
+  });
+
+  it("parses the normalize-loudness attribute with a true default", () => {
+    expect(parseViewerNormalizeLoudnessAttribute(null)).toBe(true);
+    expect(parseViewerNormalizeLoudnessAttribute("")).toBe(true);
+    expect(parseViewerNormalizeLoudnessAttribute("true")).toBe(true);
+    expect(parseViewerNormalizeLoudnessAttribute("1")).toBe(true);
+    expect(parseViewerNormalizeLoudnessAttribute("false")).toBe(false);
+    expect(parseViewerNormalizeLoudnessAttribute(" 0 ")).toBe(false);
+    expect(parseViewerNormalizeLoudnessAttribute("OFF")).toBe(false);
+    expect(parseViewerNormalizeLoudnessAttribute("no")).toBe(false);
   });
 
   it("reports missing custom element support clearly", () => {

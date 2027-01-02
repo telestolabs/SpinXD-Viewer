@@ -20,7 +20,7 @@ describe("HostTransport", () => {
     expect(transport.muted).toBe(true);
 
     const defaults = new HostTransport({ duration: 10 });
-    expect(defaults.volume).toBe(0.25);
+    expect(defaults.volume).toBe(0.5);
 
     expect(() => new HostTransport({ duration: -1 })).toThrow(RangeError);
     expect(() => new HostTransport({ duration: 10, initialTime: Number.NaN })).toThrow(RangeError);

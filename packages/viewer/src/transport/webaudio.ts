@@ -1,11 +1,12 @@
 import { PlaybackClock } from "./clock.js";
 import type { Transport, TransportEvent, TransportListener, TransportState } from "./types.js";
-import { DEFAULT_VOLUME, assertPositiveRate, clampVolume } from "./utils.js";
+import { DEFAULT_VOLUME, assertFiniteNumber, assertPositiveRate, clampVolume } from "./utils.js";
 
 export interface WebAudioTransportOptions {
   playbackRate?: number;
   volume?: number;
   muted?: boolean;
+  normalizationGain?: number;
 }
 
 export class WebAudioTransport implements Transport {
@@ -13,6 +14,7 @@ export class WebAudioTransport implements Transport {
   private readonly buffer: AudioBuffer;
   private readonly clock: PlaybackClock;
   private readonly gainNode: GainNode;
+  private readonly normalizationGain: number;
   private volumeValue: number;
   private mutedValue: boolean;
   private source: AudioBufferSourceNode | null = null;
@@ -28,6 +30,12 @@ export class WebAudioTransport implements Transport {
     });
     this.volumeValue = clampVolume(options.volume ?? DEFAULT_VOLUME);
     this.mutedValue = options.muted ?? false;
+    const normalizationGain = options.normalizationGain ?? 1;
+    assertFiniteNumber(normalizationGain, "normalizationGain");
+    if (normalizationGain < 0) {
+      throw new RangeError("normalizationGain must be at least 0");
+    }
+    this.normalizationGain = normalizationGain;
     this.gainNode = context.createGain();
     this.gainNode.connect(context.destination);
     this.applyGain();
@@ -237,7 +245,7 @@ export class WebAudioTransport implements Transport {
   }
 
   private applyGain(): void {
-    this.gainNode.gain.value = this.mutedValue ? 0 : this.volumeValue;
+    this.gainNode.gain.value = this.mutedValue ? 0 : this.volumeValue * this.normalizationGain;
   }
 
   private emitStateChange(previousState: TransportState): void {

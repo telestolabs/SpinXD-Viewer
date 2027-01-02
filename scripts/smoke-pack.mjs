@@ -165,6 +165,27 @@ try {
     throw new Error("Run npm run build before test:pack");
   }
 
+  const browserDir = join(viewerDir, "dist/browser");
+  const browserFiles = readdirSync(browserDir);
+  const unexpectedBrowserFiles = browserFiles.filter(
+    (file) => file !== "spinxd-viewer.js" && file !== "spinxd-viewer.js.map",
+  );
+  if (unexpectedBrowserFiles.length > 0) {
+    throw new Error(
+      `browser bundle must stay single-file, found: ${unexpectedBrowserFiles.join(", ")}`,
+    );
+  }
+  const browserBundle = readFileSync(join(browserDir, "spinxd-viewer.js"), "utf8");
+  if (
+    !browserBundle.includes("new Worker") ||
+    !browserBundle.includes("text/javascript;charset=utf-8")
+  ) {
+    throw new Error("browser bundle is missing the inline loudness worker");
+  }
+  if (browserBundle.includes("loudness.worker-")) {
+    throw new Error("browser bundle references an external loudness worker asset");
+  }
+
   const tarballDir = join(tempDir, "tarballs");
   mkdirSync(tarballDir);
   const chartPack = packWorkspace(chartDir, tarballDir);
