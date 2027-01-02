@@ -111,9 +111,9 @@ test("viewer API page loads active difficulties and built-in controls", async ({
   await expect(page.getByTestId("viewer-play")).toHaveText("Play");
   await expect(page.getByTestId("viewer-current-time")).toHaveText("0:00");
   await expect(page.getByTestId("viewer-total-time")).toHaveText("0:21");
-  expect((await stateOf(page)).volume).toBeCloseTo(0.25, 2);
-  await expect(page.getByTestId("viewer-volume")).toHaveValue("0.25");
-  await expect(page.getByTestId("viewer-volume-value")).toHaveText("25%");
+  expect((await stateOf(page)).volume).toBeCloseTo(0.5, 2);
+  await expect(page.getByTestId("viewer-volume")).toHaveValue("0.5");
+  await expect(page.getByTestId("viewer-volume-value")).toHaveText("50%");
   expect(errors).toEqual([]);
 });
 

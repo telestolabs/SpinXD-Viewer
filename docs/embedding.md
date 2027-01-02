@@ -90,7 +90,7 @@ const viewer = createViewer(document.querySelector("#preview")!, {
   difficulty: "expert", // optional active slot number or label; defaults to the first active slot
   controls: true, // built-in controls footer; set false for your own UI
   playbackRate: 1,
-  volume: 0.25, // default 25%
+  volume: 0.5, // default 50%
   muted: false,
   normalizeLoudness: true, // default; false plays the original level
 });
@@ -134,7 +134,7 @@ The browser bundle exports the same API, so a no-build page can also do:
 - **`audio`** (required): `File`/`Blob`, `ArrayBuffer` or typed-array bytes, `URL` or URL string, decoded through Web Audio.
 - **`difficulty`**: active slot number or case-insensitive label. Inactive slots are never listed or accepted.
 - **`controls`**: built-in Shadow DOM footer controls, enabled by default. Set `false` to hide them and drive the API yourself. The track metadata card still appears once the viewer is ready because it is part of the stage chrome, not the transport controls.
-- **`playbackRate` / `volume` / `muted`**: initial playback settings. `volume` defaults to `0.25` (25%) so browsers do not start at full loudness; pass a value from `0` to `1` to override it.
+- **`playbackRate` / `volume` / `muted`**: initial playback settings. `volume` defaults to `0.5` (50%) for normalised playback; pass a value from `0` to `1` to override it.
 - **`normalizeLoudness`**: boolean, default `true`. Normalises playback loudness to a -16 LUFS target with positive gain capped at a -1 dBTP true-peak ceiling, while attenuation is uncapped. Silence, short or invalid audio, unsupported layouts and analysis failures fall back to unity gain. There is no built-in UI toggle or runtime setter; set this option when creating the viewer, or change the custom element attribute or property (which remounts it). Reported volume stays the slider value, with normalisation gain applied alongside volume and mute.
 
 Controller members:

@@ -104,8 +104,8 @@ describe("WebAudioTransport", () => {
     expect(transport.duration).toBe(buffer.duration);
 
     const defaults = setup(10);
-    expect(defaults.transport.volume).toBe(0.25);
-    expect(defaults.context.gainNodes[0]!.gain.value).toBeCloseTo(0.25, 9);
+    expect(defaults.transport.volume).toBe(0.5);
+    expect(defaults.context.gainNodes[0]!.gain.value).toBeCloseTo(0.5, 9);
 
     const muted = setup(10, { muted: true, volume: 0.8 });
     expect(muted.context.gainNodes[0]!.gain.value).toBe(0);
