@@ -10,7 +10,7 @@ import { createViewer } from "./viewer.js";
 
 export const VIEWER_ELEMENT_TAG = "spinxd-viewer";
 
-const OBSERVED_ATTRIBUTES = ["chart-src", "audio-src", "difficulty"] as const;
+const OBSERVED_ATTRIBUTES = ["chart-src", "audio-src", "difficulty", "normalize-loudness"] as const;
 const VIEWER_EVENT_TYPES: readonly ViewerEventType[] = [
   "ready",
   "timeupdate",
@@ -52,6 +52,12 @@ export const parseViewerDifficultyAttribute = (value: string | null): number | s
   return trimmed;
 };
 
+export const parseViewerNormalizeLoudnessAttribute = (value: string | null): boolean => {
+  if (value === null) return true;
+  const normalized = value.trim().toLowerCase();
+  return !["false", "0", "off", "no"].includes(normalized);
+};
+
 const normalizeDifficultyProperty = (
   value: number | string | null | undefined,
 ): number | string | null => {
@@ -73,6 +79,7 @@ export class SpinXDViewerElement extends ElementBase {
   private chartInput: ViewerChartInput | null = null;
   private audioInput: ViewerAudioInput | null = null;
   private requestedDifficulty: number | string | null = null;
+  private normalizeLoudnessValue = true;
   private viewerController: Viewer | null = null;
   private unsubscribers: Array<() => void> = [];
   private viewerReady = false;
@@ -119,6 +126,19 @@ export class SpinXDViewerElement extends ElementBase {
     this.updateRequestedDifficulty(normalizeDifficultyProperty(value));
   }
 
+  get normalizeLoudness(): boolean {
+    return this.normalizeLoudnessValue;
+  }
+
+  set normalizeLoudness(value: boolean) {
+    if (typeof value !== "boolean") {
+      throw new TypeError("normalizeLoudness must be a boolean");
+    }
+    if (value === this.normalizeLoudnessValue) return;
+    this.normalizeLoudnessValue = value;
+    this.reloadViewer();
+  }
+
   connectedCallback(): void {
     this.connected = true;
     this.reloadViewer();
@@ -146,6 +166,13 @@ export class SpinXDViewerElement extends ElementBase {
     }
     if (name === "difficulty") {
       this.updateRequestedDifficulty(parseViewerDifficultyAttribute(newValue));
+      return;
+    }
+    if (name === "normalize-loudness") {
+      const next = parseViewerNormalizeLoudnessAttribute(newValue);
+      if (next === this.normalizeLoudnessValue) return;
+      this.normalizeLoudnessValue = next;
+      this.reloadViewer();
     }
   }
 
@@ -178,7 +205,11 @@ export class SpinXDViewerElement extends ElementBase {
     const audio = this.audioInput;
     if (chart === null || audio === null) return;
 
-    const options: ViewerOptions = { chart, audio };
+    const options: ViewerOptions = {
+      chart,
+      audio,
+      normalizeLoudness: this.normalizeLoudnessValue,
+    };
     if (this.requestedDifficulty !== null) {
       options.difficulty = this.requestedDifficulty;
     }

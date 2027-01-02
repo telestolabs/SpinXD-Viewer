@@ -95,6 +95,31 @@ const createClickTrackWav = (timeline: Timeline, duration: number): ArrayBuffer 
   return buffer;
 };
 
+const createToneWav = (sampleRate: number, seconds: number): ArrayBuffer => {
+  const frames = Math.round(sampleRate * seconds);
+  const dataSize = frames * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  writeAscii(view, 0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeAscii(view, 8, "WAVE");
+  writeAscii(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(view, 36, "data");
+  view.setUint32(40, dataSize, true);
+  for (let frame = 0; frame < frames; frame += 1) {
+    const sample = 0.1 * Math.sin((2 * Math.PI * 997 * frame) / sampleRate);
+    view.setInt16(44 + frame * 2, Math.round(sample * 32767), true);
+  }
+  return buffer;
+};
+
 const params = new URLSearchParams(window.location.search);
 const fixtureId = params.get("fixture") ?? "remixd";
 const baseTimeline = FIXTURES[fixtureId] ?? FIXTURES.remixd!;
@@ -125,8 +150,11 @@ const options: ViewerOptions = {
   audio:
     errorMode === "audio"
       ? new Blob([new Uint8Array([1, 2, 3, 4])], { type: "application/octet-stream" })
-      : new Blob([wav], { type: "audio/wav" }),
+      : new Blob([params.get("audio") === "tone" ? createToneWav(48000, 4) : wav], {
+          type: "audio/wav",
+        }),
   controls,
+  normalizeLoudness: params.get("normalize") !== "0",
 };
 const difficultyParam = params.get("difficulty");
 if (difficultyParam !== null) {

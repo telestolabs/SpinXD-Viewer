@@ -249,6 +249,32 @@ describe("WebAudioTransport", () => {
     expect(natural.transport.state).toBe("ended");
   });
 
+  it("applies normalization gain with volume and mute while reporting slider volume", () => {
+    const { context, transport } = setup(10, {
+      volume: 0.5,
+      muted: false,
+      normalizationGain: 2.239,
+    });
+    const gain = context.gainNodes[0]!;
+    expect(transport.volume).toBe(0.5);
+    expect(gain.gain.value).toBeCloseTo(0.5 * 2.239, 9);
+
+    transport.setVolume(0.35);
+    expect(transport.volume).toBe(0.35);
+    expect(gain.gain.value).toBeCloseTo(0.35 * 2.239, 9);
+
+    transport.setMuted(true);
+    expect(transport.volume).toBe(0.35);
+    expect(gain.gain.value).toBe(0);
+    transport.setMuted(false);
+    expect(gain.gain.value).toBeCloseTo(0.35 * 2.239, 9);
+
+    const unity = setup(10, { volume: 0.4, normalizationGain: 1 });
+    expect(unity.context.gainNodes[0]!.gain.value).toBeCloseTo(0.4, 9);
+    expect(() => setup(10, { normalizationGain: Number.NaN })).toThrow(RangeError);
+    expect(() => setup(10, { normalizationGain: -1 })).toThrow(RangeError);
+  });
+
   it("waits for a suspended audio context before starting", async () => {
     const { context, transport } = setup(10);
     context.state = "suspended";

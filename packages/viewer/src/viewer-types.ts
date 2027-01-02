@@ -21,6 +21,7 @@ export interface ViewerOptions {
   playbackRate?: number;
   volume?: number;
   muted?: boolean;
+  normalizeLoudness?: boolean;
 }
 
 export interface ViewerReadyEvent {

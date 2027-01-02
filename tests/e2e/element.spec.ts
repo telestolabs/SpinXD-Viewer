@@ -7,12 +7,19 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { supportsAudioPlayback, viewerOptionLabels } from "./support";
+import {
+  installHangingWorker,
+  latestViewerGain,
+  supportsAudioPlayback,
+  trackViewerGainNodes,
+  viewerOptionLabels,
+} from "./support";
 
 interface ViewerElement extends HTMLElement {
   chart?: unknown;
   audio?: unknown;
   difficulty?: unknown;
+  normalizeLoudness?: boolean;
 }
 
 interface ViewerReadyDetail {
@@ -392,5 +399,125 @@ test("malformed element input shows a clear error and recovers on reload", async
   expect(result.recoveredErrorHidden).toBe(true);
   expect(result.viewerCount).toBe(1);
   expect(result.remainingAfterRemove).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("reloading element inputs cancels pending loudness analysis", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await installHangingWorker(page);
+  await page.goto(`${baseURL}/examples/plain.html`);
+  await page.waitForFunction(() => (window.__workerProbe?.created ?? 0) > 0);
+  expect(await page.evaluate(() => window.__workerProbe?.terminated ?? 0)).toBe(0);
+
+  await page.evaluate(() => {
+    const element = document.querySelector<ViewerElement>("spinxd-viewer");
+    if (!element) throw new Error("example element missing");
+    element.chart = "/examples/demo/nebula-runner.srtb";
+  });
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__workerProbe?.terminated)) ?? 0)
+    .toBeGreaterThanOrEqual(1);
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__workerProbe?.created)) ?? 0)
+    .toBeGreaterThanOrEqual(2);
+
+  await page.evaluate(() => document.querySelector("spinxd-viewer")?.remove());
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__workerProbe?.terminated)) ?? 0)
+    .toBeGreaterThanOrEqual(2);
+  expect(errors).toEqual([]);
+});
+
+test("normalize-loudness property and attribute control element normalisation", async ({
+  page,
+}) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await trackViewerGainNodes(page);
+  await page.goto(`${baseURL}/examples/plain.html`);
+  await waitForElementReady(page);
+
+  await page.evaluate(() => {
+    const sampleRate = 48000;
+    const frames = sampleRate * 4;
+    const buffer = new ArrayBuffer(44 + frames * 2);
+    const view = new DataView(buffer);
+    const writeAscii = (offset: number, text: string): void => {
+      for (let index = 0; index < text.length; index += 1) {
+        view.setUint8(offset + index, text.charCodeAt(index));
+      }
+    };
+    writeAscii(0, "RIFF");
+    view.setUint32(4, 36 + frames * 2, true);
+    writeAscii(8, "WAVE");
+    writeAscii(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeAscii(36, "data");
+    view.setUint32(40, frames * 2, true);
+    for (let frame = 0; frame < frames; frame += 1) {
+      const sample = 0.1 * Math.sin((2 * Math.PI * 997 * frame) / sampleRate);
+      view.setInt16(44 + frame * 2, Math.round(sample * 32767), true);
+    }
+    const element = document.querySelector<ViewerElement>("spinxd-viewer");
+    if (!element) throw new Error("example element missing");
+    element.audio = new Blob([buffer], { type: "audio/wav" });
+  });
+  await waitForElementReady(page);
+
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await expect.poll(async () => await latestViewerGain(page)).toBeGreaterThan(0);
+  const normalizedGain = (await latestViewerGain(page))!;
+  const normalizedVolume = Number(await page.getByTestId("viewer-volume").inputValue());
+  expect(normalizedGain).toBeGreaterThan(normalizedVolume * 1.8);
+  expect(normalizedGain / normalizedVolume).toBeCloseTo(10 ** (7 / 20), 1);
+
+  await page.evaluate(() => {
+    const element = document.querySelector<ViewerElement>("spinxd-viewer");
+    if (!element) throw new Error("example element missing");
+    element.normalizeLoudness = false;
+  });
+  await waitForElementReady(page);
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await expect.poll(async () => await latestViewerGain(page)).toBeGreaterThan(0);
+  const unityGain = (await latestViewerGain(page))!;
+  const unityVolume = Number(await page.getByTestId("viewer-volume").inputValue());
+  expect(unityGain).toBeCloseTo(unityVolume, 3);
+
+  await page.evaluate(() => {
+    const element = document.querySelector<ViewerElement>("spinxd-viewer");
+    if (!element) throw new Error("example element missing");
+    element.normalizeLoudness = true;
+    element.setAttribute("normalize-loudness", "false");
+    const invalid = (() => {
+      try {
+        element.normalizeLoudness = "false" as unknown as boolean;
+        return false;
+      } catch {
+        return true;
+      }
+    })();
+    if (!invalid) throw new Error("invalid normalizeLoudness value was accepted");
+  });
+  await waitForElementReady(page);
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await expect.poll(async () => await latestViewerGain(page)).toBeGreaterThan(0);
+  const attributeUnityGain = (await latestViewerGain(page))!;
+  const attributeUnityVolume = Number(await page.getByTestId("viewer-volume").inputValue());
+  expect(attributeUnityGain).toBeCloseTo(attributeUnityVolume, 3);
+  expect(normalizedGain / unityGain).toBeCloseTo(10 ** (7 / 20), 1);
   expect(errors).toEqual([]);
 });

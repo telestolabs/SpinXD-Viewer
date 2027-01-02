@@ -57,6 +57,67 @@ export const supportsAudioPlayback = async (page: Page): Promise<boolean> => {
   return probe;
 };
 
+export interface WorkerProbeState {
+  created: number;
+  terminated: number;
+}
+
+declare global {
+  interface Window {
+    __workerProbe?: WorkerProbeState;
+    __viewerGainNodes?: GainNode[];
+  }
+}
+
+export const trackViewerGainNodes = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const nodes: GainNode[] = [];
+    window.__viewerGainNodes = nodes;
+    if (typeof AudioContext === "undefined") return;
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const originalCreateGain = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function (this: AudioContext): GainNode {
+      const node = originalCreateGain.call(this);
+      nodes.push(node);
+      return node;
+    };
+  });
+};
+
+export const latestViewerGain = (page: Page): Promise<number | null> =>
+  page.evaluate(() => {
+    const nodes = window.__viewerGainNodes ?? [];
+    const node = nodes[nodes.length - 1];
+    return node ? node.gain.value : null;
+  });
+
+export const installHangingWorker = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const state: WorkerProbeState = { created: 0, terminated: 0 };
+    window.__workerProbe = state;
+    class HangingWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      onmessageerror: ((event: MessageEvent) => void) | null = null;
+
+      constructor() {
+        state.created += 1;
+      }
+
+      addEventListener(): void {}
+      postMessage(): void {}
+      terminate(): void {
+        state.terminated += 1;
+      }
+    }
+    Object.defineProperty(window, "Worker", {
+      configurable: true,
+      writable: true,
+      value: HangingWorker,
+    });
+  });
+};
+
 export const chooseViewerOption = async (
   page: Page,
   triggerTestId: string,

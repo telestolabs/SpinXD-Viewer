@@ -1,5 +1,7 @@
 import type { Timeline } from "@telestolabs/spinxd-chart";
 
+import { startLoudnessAnalysis, type LoudnessAnalysisTask } from "./audio/loudness-client.js";
+import { UNITY_GAIN, type LoudnessAnalysis } from "./audio/loudness.js";
 import { BRAND_BASE_STYLES, SPIN_FAN_MARKUP } from "./brand.js";
 import {
   createViewerControls,
@@ -344,6 +346,12 @@ const isFiniteNumber = (value: unknown): value is number =>
 const toError = (value: unknown): Error =>
   value instanceof Error ? value : new Error(typeof value === "string" ? value : "Viewer error");
 
+const unityLoudness = (): LoudnessAnalysis => ({
+  integratedLufs: null,
+  truePeakDbtp: null,
+  gain: UNITY_GAIN,
+});
+
 export const listActiveDifficulties = (timeline: Timeline): ViewerDifficulty[] =>
   timeline.difficulties
     .filter((difficulty) => difficulty.active)
@@ -548,6 +556,9 @@ const validateOptions = (options: ViewerOptions): void => {
   if (options.muted !== undefined && typeof options.muted !== "boolean") {
     throw new TypeError("muted must be a boolean");
   }
+  if (options.normalizeLoudness !== undefined && typeof options.normalizeLoudness !== "boolean") {
+    throw new TypeError("normalizeLoudness must be a boolean");
+  }
   if (
     options.difficulty !== undefined &&
     typeof options.difficulty !== "number" &&
@@ -570,6 +581,8 @@ class ViewerController implements Viewer {
   private audioTransport: WebAudioTransport | null = null;
   private transport: Transport | null = null;
   private unsubscribeTransport: (() => void) | null = null;
+  private loudnessTask: LoudnessAnalysisTask | null = null;
+  private normalizationGain = UNITY_GAIN;
   private difficulties: ViewerDifficulty[] = [];
   private selectedDifficulty: ViewerDifficulty | null = null;
   private animationFrame = 0;
@@ -738,6 +751,7 @@ class ViewerController implements Viewer {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.cancelLoudnessAnalysis();
     this.stopLoop();
     this.uninstallPlaybackGuards();
     this.unsubscribeTransport?.();
@@ -801,6 +815,7 @@ class ViewerController implements Viewer {
       if (this.destroyed) {
         throw new Error("Viewer was destroyed before it became ready");
       }
+      const loudnessPromise = this.analyseLoudness(audioBuffer).catch(() => unityLoudness());
 
       const difficulties = listActiveDifficulties(timeline);
       const selected = resolveDifficulty(difficulties, this.options.difficulty);
@@ -824,6 +839,15 @@ class ViewerController implements Viewer {
         this.handleTransportEvent(event);
       });
       this.lastTime = 0;
+
+      const loudness = await loudnessPromise;
+      if (this.destroyed) {
+        throw new Error("Viewer was destroyed before it became ready");
+      }
+      this.normalizationGain =
+        this.options.normalizeLoudness === false ? UNITY_GAIN : loudness.gain;
+      this.loudnessTask = null;
+
       this.elements.status.hidden = true;
       this.elements.error.hidden = true;
       this.populateTrackMetadata(timeline, transport.duration);
@@ -850,6 +874,36 @@ class ViewerController implements Viewer {
       this.events.emit({ type: "error", error: failure });
       throw failure;
     }
+  }
+
+  private async analyseLoudness(buffer: AudioBuffer): Promise<LoudnessAnalysis> {
+    if (this.destroyed || this.options.normalizeLoudness === false) {
+      return unityLoudness();
+    }
+    let task: LoudnessAnalysisTask;
+    try {
+      task = startLoudnessAnalysis(buffer);
+    } catch {
+      return unityLoudness();
+    }
+    this.loudnessTask = task;
+    try {
+      const analysis = await task.promise;
+      if (this.destroyed) return unityLoudness();
+      return analysis;
+    } catch {
+      return unityLoudness();
+    } finally {
+      if (this.loudnessTask === task) {
+        this.loudnessTask = null;
+      }
+    }
+  }
+
+  private cancelLoudnessAnalysis(): void {
+    const task = this.loudnessTask;
+    this.loudnessTask = null;
+    task?.cancel();
   }
 
   private createDecodeContext(): BaseAudioContext {
@@ -890,6 +944,7 @@ class ViewerController implements Viewer {
         playbackRate,
         volume,
         muted,
+        normalizationGain: this.normalizationGain,
       };
       const transport = new WebAudioTransport(context, buffer, transportOptions);
       transport.seek(targetTime);
@@ -1137,6 +1192,7 @@ class ViewerController implements Viewer {
   }
 
   private cleanupPartialInitialization(): void {
+    this.cancelLoudnessAnalysis();
     this.stopLoop();
     this.uninstallPlaybackGuards();
     this.unsubscribeTransport?.();

@@ -2,7 +2,14 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { chooseViewerOption, supportsAudioPlayback, viewerOptionLabels } from "./support";
+import {
+  chooseViewerOption,
+  installHangingWorker,
+  latestViewerGain,
+  supportsAudioPlayback,
+  trackViewerGainNodes,
+  viewerOptionLabels,
+} from "./support";
 
 interface DifficultyInfo {
   slot: number;
@@ -115,6 +122,81 @@ test("explicit volume option overrides the default", async ({ page }) => {
   expect((await stateOf(page)).volume).toBeCloseTo(0.8, 2);
   await expect(page.getByTestId("viewer-volume")).toHaveValue("0.8");
   await expect(page.getByTestId("viewer-volume-value")).toHaveText("80%");
+});
+
+test("loudness normalisation scales output gain and can be disabled", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await trackViewerGainNodes(page);
+
+  await waitForViewerReady(page, "?audio=tone&volume=0.5");
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  const expectedGain = 10 ** (7 / 20);
+  await expect.poll(async () => await latestViewerGain(page)).toBeCloseTo(0.5 * expectedGain, 1);
+  expect((await stateOf(page)).volume).toBeCloseTo(0.5, 2);
+
+  await page.evaluate(() => window.spinxdViewer?.setVolume(0.35));
+  expect((await stateOf(page)).volume).toBeCloseTo(0.35, 2);
+  expect(await latestViewerGain(page)).toBeCloseTo(0.35 * expectedGain, 1);
+
+  await page.evaluate(() => window.spinxdViewer?.setMuted(true));
+  expect(await latestViewerGain(page)).toBe(0);
+  expect((await stateOf(page)).volume).toBeCloseTo(0.35, 2);
+  await page.evaluate(() => window.spinxdViewer?.setMuted(false));
+  expect(await latestViewerGain(page)).toBeCloseTo(0.35 * expectedGain, 1);
+
+  await waitForViewerReady(page, "?audio=tone&volume=0.5&normalize=0");
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await expect.poll(async () => await latestViewerGain(page)).toBeCloseTo(0.5, 2);
+  expect((await stateOf(page)).volume).toBeCloseTo(0.5, 2);
+  expect(errors).toEqual([]);
+});
+
+test("loudness analysis falls back when workers are blocked", async ({ page }) => {
+  if (!(await supportsAudioPlayback(page))) {
+    test.skip(true, "Web Audio playback is unavailable in this browser");
+    return;
+  }
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    class BlockedWorker {
+      constructor() {
+        throw new Error("workers blocked");
+      }
+    }
+    Object.defineProperty(window, "Worker", {
+      configurable: true,
+      writable: true,
+      value: BlockedWorker,
+    });
+  });
+  await trackViewerGainNodes(page);
+  await waitForViewerReady(page, "?audio=tone&volume=0.5");
+  await page.getByTestId("viewer-play").click();
+  await expect(page.getByTestId("viewer-play")).toHaveText("Pause");
+  await expect.poll(async () => await latestViewerGain(page)).toBeCloseTo(0.5 * 10 ** (7 / 20), 1);
+  expect(errors).toEqual([]);
+});
+
+test("destroy cancels pending loudness analysis", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await installHangingWorker(page);
+  await page.goto("/viewer.html?audio=tone");
+  await page.waitForFunction(() => (window.__workerProbe?.created ?? 0) > 0);
+  await page.evaluate(() => window.spinxdViewer?.destroy());
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__workerProbe?.terminated)) ?? 0)
+    .toBeGreaterThanOrEqual(1);
+  await expect(page.getByTestId("viewer-canvas")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test("built-in controls sit below the scene without covering the canvas", async ({ page }) => {
