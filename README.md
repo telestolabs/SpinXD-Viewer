@@ -88,7 +88,7 @@ npm run build
 npm run dev
 ```
 
-`npm run dev` serves the local browser test harness at `/harness.html` and `/viewer.html` from `tests/harness`. The public hub site is developed in the `telestolabs.com` website repository. To try the zero-build examples, serve the repository root with any static server (for example `python3 -m http.server 8000`) and open `/examples/plain.html` or `/examples/javascript.html`.
+`npm run dev` serves the local browser test harness at `/harness.html` and `/viewer.html` from `tests/harness`; `/viewer.html` includes a file picker for testing local chart and audio files without uploading them. The public hub site is developed in the `telestolabs.com` website repository. To try the zero-build examples, serve the repository root with any static server (for example `python3 -m http.server 8000`) and open `/examples/plain.html` or `/examples/javascript.html`.
 
 ## Usage 🎮
 

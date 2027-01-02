@@ -52,6 +52,74 @@
         color: #93a7d8;
         font-size: 0.82rem;
       }
+      .viewer-page-picker {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        padding: 8px 10px;
+        border: 1px solid #1c2952;
+        border-radius: 10px;
+        background: #0a1020;
+        font-size: 0.78rem;
+      }
+      .viewer-page-picker.is-dragging {
+        border-color: #2f9dff;
+      }
+      .viewer-picker-field,
+      .viewer-picker-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        max-width: 100%;
+      }
+      .viewer-picker-field {
+        color: #93a7d8;
+      }
+      .viewer-picker-field span,
+      .viewer-picker-toggle span {
+        white-space: nowrap;
+      }
+      .viewer-picker-field input[type="file"] {
+        width: 186px;
+        min-width: 0;
+        max-width: 100%;
+        color: #e5ecff;
+        font: inherit;
+      }
+      .viewer-picker-toggle {
+        color: #e5ecff;
+      }
+      .viewer-picker-button {
+        padding: 4px 8px;
+        border: 1px solid #1c2952;
+        border-radius: 6px;
+        background: #111a33;
+        color: #e5ecff;
+        font: inherit;
+        cursor: pointer;
+      }
+      .viewer-picker-button:hover {
+        border-color: #2f9dff;
+      }
+      .viewer-picker-status {
+        flex: 1 1 170px;
+        min-width: 0;
+        overflow: hidden;
+        color: #93a7d8;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      @media (max-width: 559px) {
+        .viewer-picker-field {
+          flex: 1 1 100%;
+        }
+        .viewer-picker-field input[type="file"] {
+          flex: 1;
+          width: auto;
+        }
+      }
       .viewer-mount {
         position: relative;
         flex: 1;
@@ -71,6 +139,55 @@
           Loading viewer...
         </p>
       </header>
+      <section
+        class="viewer-page-picker"
+        id="local-picker"
+        data-testid="local-picker"
+        aria-label="Local test files"
+      >
+        <label class="viewer-picker-field">
+          <span>Chart</span>
+          <input
+            id="local-chart"
+            data-testid="local-chart-input"
+            type="file"
+            accept=".srtb,.json,application/json,text/plain"
+          />
+        </label>
+        <label class="viewer-picker-field">
+          <span>Audio</span>
+          <input
+            id="local-audio"
+            data-testid="local-audio-input"
+            type="file"
+            accept="audio/*,.wav,.ogg,.mp3,.flac,.m4a,.opus,.aac"
+          />
+        </label>
+        <label class="viewer-picker-toggle">
+          <input
+            id="local-normalize"
+            data-testid="local-normalize-toggle"
+            type="checkbox"
+            checked
+          />
+          <span>Normalise loudness</span>
+        </label>
+        <button
+          class="viewer-picker-button"
+          id="local-fixture"
+          data-testid="local-fixture-button"
+          type="button"
+        >
+          Use fixture
+        </button>
+        <span
+          class="viewer-picker-status"
+          id="local-picker-status"
+          data-testid="local-picker-status"
+        >
+          Using fixture - choose or drop local files
+        </span>
+      </section>
       <section class="viewer-mount" id="viewer-mount" data-testid="viewer-mount"></section>
     </main>
     <script type="module" src="/src/viewer-demo.ts"></script>
