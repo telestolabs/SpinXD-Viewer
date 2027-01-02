@@ -1,6 +1,6 @@
 {
   "name": "@telestolabs/spinxd-chart",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "SRTB and Timeline format package for SpinXD Viewer and SpinXD Generator",
   "license": "AGPL-3.0-or-later",
   "type": "module",

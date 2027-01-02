@@ -30,7 +30,7 @@ npm install @telestolabs/spinxd-viewer
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@telestolabs/spinxd-viewer@0.2.0/dist/browser/spinxd-viewer.js"
+  src="https://cdn.jsdelivr.net/npm/@telestolabs/spinxd-viewer@0.3.0/dist/browser/spinxd-viewer.js"
 ></script>
 
 <spinxd-viewer
